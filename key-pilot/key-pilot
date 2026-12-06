@@ -1,0 +1,28 @@
+#!/usr/bin/env bash
+set -e
+
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+PROJECT_ROOT="$SCRIPT_DIR"
+
+if [ -f "$SCRIPT_DIR/src/cli.py" ]; then
+    PROJECT_ROOT="$SCRIPT_DIR"
+elif [ -f "$SCRIPT_DIR/../../src/cli.py" ]; then
+    PROJECT_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
+fi
+
+VENV_DIR="$PROJECT_ROOT/.venv"
+PYTHON_EXE="$VENV_DIR/bin/python"
+
+if [ ! -x "$PYTHON_EXE" ]; then
+    echo "[key-pilot] Initializing dedicated virtual environment..."
+    python3 -m venv "$VENV_DIR"
+    "$PYTHON_EXE" -m pip install --quiet rich
+elif ! "$PYTHON_EXE" -c "import rich" >/dev/null 2>&1; then
+    echo "[key-pilot] Installing required dependencies (rich)..."
+    "$PYTHON_EXE" -m pip install --quiet rich
+fi
+
+export PYTHONPATH="$PROJECT_ROOT/src:$VENV_DIR/lib/python*/site-packages"
+export PYTHONIOENCODING="utf-8"
+
+exec "$PYTHON_EXE" "$PROJECT_ROOT/src/__main__.py" "$@"
