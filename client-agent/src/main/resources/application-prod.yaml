@@ -1,0 +1,44 @@
+spring:
+  security:
+    user:
+      name: ${AGENT_API_USER}
+      password: ${AGENT_API_PASSWORD}
+    oauth2:
+      client:
+        registration:
+          boot-mcp:
+            client-id: ${MCP_CLIENT_ID}
+            client-secret: ${MCP_CLIENT_SECRET}
+        provider:
+          auth-server:
+            token-uri: ${OAUTH2_TOKEN_URI}
+  ai:
+    openai:
+      api-key: ${CHAT_KEY}
+      base-url: ${CHAT_BASE_URL}
+      chat:
+        options:
+          model: ${CHAT_MODEL}
+    mcp:
+      client:
+        streamable-http:
+          connections:
+            boot-mcp:
+              url: ${MCP_SERVER_URL}
+
+springdoc:
+  api-docs:
+    enabled: false
+  swagger-ui:
+    enabled: false
+
+management:
+  otlp:
+    metrics:
+      export:
+        enabled: ${OTEL_EXPORTER_ENABLED:true}
+  opentelemetry:
+    tracing:
+      export:
+        otlp:
+          enabled: ${OTEL_EXPORTER_ENABLED:true}

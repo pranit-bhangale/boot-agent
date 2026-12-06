@@ -1,0 +1,25 @@
+package com.boot.mcp.connector.api;
+
+import com.boot.mcp.security.api.CallerContext;
+import com.boot.mcp.shared.api.McpEnvelope;
+
+import java.util.concurrent.CompletableFuture;
+
+/**
+ * Generic SPI for plugging any URI-addressable data source into {@code @McpResource}.
+ *
+ * @param <Q> query or URI parameter record
+ * @param <R> resource payload type
+ */
+public interface ResourceConnector<Q, R> {
+
+    String id();
+
+    String uriTemplate();
+
+    String mimeType();
+
+    String description();
+
+    CompletableFuture<McpEnvelope<R>> fetchAsync(Q query, CallerContext caller);
+}

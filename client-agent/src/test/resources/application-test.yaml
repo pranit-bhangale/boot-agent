@@ -1,0 +1,10 @@
+spring:
+  shell:
+    interactive:
+      enabled: false
+  ai:
+    mcp:
+      client:
+        enabled: false
+    openai:
+      api-key: test-key

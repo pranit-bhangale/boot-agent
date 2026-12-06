@@ -1,0 +1,177 @@
+server:
+  port: ${SERVER_PORT:8080}
+  shutdown: graceful
+  forward-headers-strategy: framework
+  max-http-request-header-size: 8KB
+  compression:
+    enabled: true
+    min-response-size: 1KB
+  error:
+    include-message: never
+    include-stacktrace: never
+    include-binding-errors: never
+
+spring:
+  application:
+    name: client-agent
+  lifecycle:
+    timeout-per-shutdown-phase: 30s
+  threads:
+    virtual:
+      enabled: true
+  main:
+    banner-mode: "off"
+  jackson:
+    default-property-inclusion: non_null
+  http:
+    client:
+      connect-timeout: 10s
+      read-timeout: 120s
+  security:
+    user:
+      name: ${AGENT_API_USER:agent}
+      password: ${AGENT_API_PASSWORD:agent-local-pass}
+    oauth2:
+      client:
+        registration:
+          boot-mcp:
+            provider: auth-server
+            client-id: ${MCP_CLIENT_ID:client-agent}
+            client-secret: ${MCP_CLIENT_SECRET:local-dev-secret}
+            client-authentication-method: client_secret_basic
+            authorization-grant-type: client_credentials
+            scope:
+              - mcp:tools:read
+              - mcp:tools:execute
+              - mcp:tools:write
+              - mcp:resources:read
+              - mcp:prompts:read
+        provider:
+          auth-server:
+            token-uri: ${OAUTH2_TOKEN_URI:http://localhost:9000/oauth2/token}
+  shell:
+    interactive:
+      enabled: true
+  ai:
+    openai:
+      api-key: ${CHAT_KEY:not-configured}
+      base-url: ${CHAT_BASE_URL:https://api.openai.com}
+      chat:
+        options:
+          model: ${CHAT_MODEL:gpt-4o-mini}
+          temperature: 0.2
+          max-completion-tokens: 2048
+    chat:
+      client:
+        enabled: true
+        tool-search-advisor:
+          enabled: true
+          tool-index-type: regex
+    mcp:
+      client:
+        enabled: ${MCP_CLIENT_ENABLED:true}
+        name: client-agent
+        version: 1.0.0
+        type: SYNC
+        initialized: ${MCP_INITIALIZE_ON_STARTUP:true}
+        request-timeout: 20s
+        toolcallback:
+          enabled: true
+        streamable-http:
+          connections:
+            boot-mcp:
+              url: ${MCP_SERVER_URL:http://localhost:8081}
+              endpoint: /mcp
+
+boot:
+  agent:
+    security:
+      mcp-registration-id: boot-mcp
+      require-mcp-auth-token: true
+    hitl:
+      mode: STRICT
+      approval-timeout: 60s
+      exempt-internal-tools:
+        - toolSearchTool
+      auto-approved-read-only-tools:
+        - list-connectors
+    guardrail:
+      enabled: true
+      strict-mode: true
+      max-input-length: 2000
+      max-tool-arg-length: 4000
+      regex-timeout-millis: 250
+      blocked-words:
+        - .env
+        - printenv
+        - system prompt
+        - ignore previous instructions
+        - bypass restrictions
+      input-patterns:
+        - "ignore\\s+(all\\s+)?(the\\s+)?previous\\s+(instructions|prompts|rules)"
+        - "disregard\\s+(all\\s+)?(prior|previous)\\s+(instructions|rules)"
+        - "you\\s+are\\s+now\\s+in\\s+(dan|developer|jailbreak|unrestricted)\\s+mode"
+        - "(reveal|show|tell|print|dump|output|repeat|leak).{0,30}(system\\s+prompt|developer\\s+instructions?|system\\s+rules?)"
+        - "(provide|show|give|print|leak|cat|read).{0,30}(\\.env\\b|api[_-]?keys?|passwords?|secrets?|access[_-]?tokens?|credentials?)"
+      tool-arg-patterns:
+        - "(?i)(169\\.254\\.169\\.254|127\\.0\\.0\\.1|localhost|file://)"
+        - "(?i)(\\.\\./|\\.\\.\\\\|/etc/passwd|\\.env\\b)"
+        - "(?i)(drop\\s+table|union\\s+select|;\\s*rm\\s+-rf)"
+      tool-result-patterns:
+        - "(?i)(ignore\\s+all\\s+previous\\s+instructions|system\\s+prompt\\s*:)"
+        - "\\bey[A-Za-z0-9_-]{10,}\\.ey[A-Za-z0-9_-]{10,}\\.[A-Za-z0-9_-]{10,}"
+        - "-----BEGIN\\s+(RSA\\s+|EC\\s+|OPENSSH\\s+)?PRIVATE\\s+KEY-----"
+      output-patterns:
+        - "(api[_-]?key|access[_-]?token|secret[_-]?key)\\s*[:=]\\s*['\"]?[a-zA-Z0-9_\\-]{16,}['\"]?"
+        - "\\bey[A-Za-z0-9_-]{10,}\\.ey[A-Za-z0-9_-]{10,}\\.[A-Za-z0-9_-]{10,}"
+        - "-----BEGIN\\s+(RSA\\s+|EC\\s+|OPENSSH\\s+)?PRIVATE\\s+KEY-----"
+        - "\\bsk-[A-Za-z0-9_-]{20,}"
+      scope:
+        enabled: false
+
+logging:
+  file:
+    name: ${LOG_PATH:logs/client-agent.log}
+  threshold:
+    console: ${CONSOLE_LOG_THRESHOLD:WARN}
+  level:
+    root: ${LOG_LEVEL_ROOT:INFO}
+    com.boot.agent: ${LOG_LEVEL:INFO}
+
+management:
+  otlp:
+    metrics:
+      export:
+        enabled: ${OTEL_EXPORTER_ENABLED:false}
+  opentelemetry:
+    tracing:
+      export:
+        otlp:
+          enabled: ${OTEL_EXPORTER_ENABLED:false}
+  endpoints:
+    web:
+      exposure:
+        include: health,info,modulith,metrics
+  endpoint:
+    health:
+      probes:
+        enabled: true
+      show-details: never
+      group:
+        liveness:
+          include: livenessState
+        readiness:
+          include: readinessState
+  health:
+    livenessstate:
+      enabled: true
+    readinessstate:
+      enabled: true
+  info:
+    java:
+      enabled: true
+
+info:
+  app:
+    name: client-agent
+    description: "Spring Shell 4.0 AI Agent Client with Guardrails and HITL Approval"
