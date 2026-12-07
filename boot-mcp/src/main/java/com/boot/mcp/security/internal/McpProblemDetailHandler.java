@@ -1,0 +1,48 @@
+package com.boot.mcp.security.internal;
+
+import com.boot.mcp.shared.api.ConnectorException;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ProblemDetail;
+import org.springframework.security.access.AccessDeniedException;
+import org.springframework.web.bind.annotation.ExceptionHandler;
+import org.springframework.web.bind.annotation.RestControllerAdvice;
+
+/**
+ * Global RFC-7807 {@link ProblemDetail} exception translator ensuring internal stack traces
+ * and implementation details never leak to HTTP callers.
+ */
+@Slf4j
+@RestControllerAdvice
+class McpProblemDetailHandler {
+
+    @ExceptionHandler(AccessDeniedException.class)
+    ProblemDetail handleAccessDenied(AccessDeniedException ex) {
+        log.warn("[SECURITY] [ACCESS-DENIED] {}", ex.getMessage());
+        ProblemDetail pd = ProblemDetail.forStatusAndDetail(HttpStatus.FORBIDDEN, "Insufficient OAuth2 scope or permissions.");
+        pd.setTitle("Forbidden");
+        return pd;
+    }
+
+    @ExceptionHandler(ConnectorException.class)
+    ProblemDetail handleConnectorException(ConnectorException ex) {
+        HttpStatus status = switch (ex.getErrorCode()) {
+            case VALIDATION_FAILED -> HttpStatus.BAD_REQUEST;
+            case UNAUTHORIZED -> HttpStatus.FORBIDDEN;
+            case NOT_FOUND -> HttpStatus.NOT_FOUND;
+            case RATE_LIMITED -> HttpStatus.TOO_MANY_REQUESTS;
+            case TIMEOUT -> HttpStatus.GATEWAY_TIMEOUT;
+            case UPSTREAM_ERROR -> HttpStatus.BAD_GATEWAY;
+        };
+        ProblemDetail pd = ProblemDetail.forStatusAndDetail(status, ex.getMessage());
+        pd.setTitle(ex.getErrorCode().name());
+        return pd;
+    }
+
+    @ExceptionHandler(IllegalArgumentException.class)
+    ProblemDetail handleBadRequest(IllegalArgumentException ex) {
+        ProblemDetail pd = ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST, ex.getMessage());
+        pd.setTitle("Invalid Request");
+        return pd;
+    }
+}

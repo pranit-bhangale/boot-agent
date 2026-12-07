@@ -1,0 +1,28 @@
+boot:
+  auth:
+    issuer-uri: ${AUTH_ISSUER_URI}
+    audience: ${AUTH_AUDIENCE:boot-mcp}
+    jwk:
+      key-id: ${AUTH_JWK_KEY_ID:boot-auth-rsa-prod}
+      public-key-path: ${AUTH_JWK_PUBLIC_KEY_PATH}
+      private-key-path: ${AUTH_JWK_PRIVATE_KEY_PATH}
+    clients:
+      client-agent:
+        client-secret: ${MCP_CLIENT_SECRET}
+
+springdoc:
+  api-docs:
+    enabled: false
+  swagger-ui:
+    enabled: false
+
+management:
+  otlp:
+    metrics:
+      export:
+        enabled: ${OTEL_EXPORTER_ENABLED:true}
+  opentelemetry:
+    tracing:
+      export:
+        otlp:
+          enabled: ${OTEL_EXPORTER_ENABLED:true}

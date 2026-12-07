@@ -1,0 +1,63 @@
+package com.boot.mcp.connector.internal;
+
+import com.boot.mcp.connector.api.CapabilityConnector;
+import com.boot.mcp.connector.api.ConnectorMetadata;
+import com.boot.mcp.connector.api.ConnectorRegistry;
+import com.boot.mcp.connector.api.ResourceConnector;
+import org.springframework.stereotype.Component;
+
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.function.Function;
+import java.util.stream.Collectors;
+
+/**
+ * Spring-backed registry auto-discovering all {@link CapabilityConnector} and {@link ResourceConnector} beans.
+ */
+@Component
+class DefaultConnectorRegistry implements ConnectorRegistry {
+
+    private final Map<String, CapabilityConnector<?, ?>> capabilities;
+    private final Map<String, ResourceConnector<?, ?>> resources;
+
+    DefaultConnectorRegistry(
+            List<CapabilityConnector<?, ?>> capabilityList,
+            List<ResourceConnector<?, ?>> resourceList
+    ) {
+        this.capabilities = capabilityList.stream()
+                .collect(Collectors.toUnmodifiableMap(c -> c.metadata().id(), Function.identity()));
+        this.resources = resourceList.stream()
+                .collect(Collectors.toUnmodifiableMap(ResourceConnector::id, Function.identity()));
+    }
+
+    @Override
+    public Optional<CapabilityConnector<?, ?>> findCapability(String id) {
+        return Optional.ofNullable(this.capabilities.get(id));
+    }
+
+    @Override
+    @SuppressWarnings("unchecked")
+    public <REQ, RES> Optional<CapabilityConnector<REQ, RES>> findCapability(
+            String id, Class<REQ> reqType, Class<RES> resType
+    ) {
+        CapabilityConnector<?, ?> found = this.capabilities.get(id);
+        if (found == null) return Optional.empty();
+        if (!reqType.isAssignableFrom(found.requestType()) || !resType.isAssignableFrom(found.responseType())) {
+            return Optional.empty();
+        }
+        return Optional.of((CapabilityConnector<REQ, RES>) found);
+    }
+
+    @Override
+    public Optional<ResourceConnector<?, ?>> findResource(String id) {
+        return Optional.ofNullable(this.resources.get(id));
+    }
+
+    @Override
+    public List<ConnectorMetadata> listCapabilities() {
+        return this.capabilities.values().stream()
+                .map(CapabilityConnector::metadata)
+                .toList();
+    }
+}

@@ -1,0 +1,105 @@
+server:
+  port: ${SERVER_PORT:8081}
+  shutdown: graceful
+  forward-headers-strategy: framework
+  max-http-request-header-size: 8KB
+  compression:
+    enabled: true
+    min-response-size: 1KB
+  error:
+    include-message: never
+    include-stacktrace: never
+    include-binding-errors: never
+
+spring:
+  application:
+    name: boot-mcp
+  lifecycle:
+    timeout-per-shutdown-phase: 30s
+  threads:
+    virtual:
+      enabled: true
+  main:
+    banner-mode: "off"
+  jackson:
+    default-property-inclusion: non_null
+  http:
+    client:
+      connect-timeout: 10s
+      read-timeout: 30s
+  ai:
+    mcp:
+      server:
+        enabled: true
+        name: boot-mcp
+        version: 1.0.0
+        instructions: "Modular MCP server exposing OAuth2-protected tools, resources, and prompts."
+        type: SYNC
+        protocol: STREAMABLE
+        request-timeout: 20s
+        streamable-http:
+          mcp-endpoint: /mcp
+          keep-alive-interval: 30s
+        capabilities:
+          tool: true
+          resource: true
+          prompt: true
+          completion: true
+
+boot:
+  mcp:
+    connectors:
+      default-timeout: 15s
+      cache-ttl: 60s
+      rate-limit-max-requests: 60
+      rate-limit-window: 60s
+    security:
+      expected-audience: ${MCP_EXPECTED_AUDIENCE:boot-mcp}
+      issuer-uri: ${OAUTH2_ISSUER_URI:http://localhost:9000}
+      jwk-set-uri: ${OAUTH2_JWK_SET_URI:http://localhost:9000/oauth2/jwks}
+      public-key-path: ${OAUTH2_PUBLIC_KEY_PATH:}
+
+logging:
+  file:
+    name: ${LOG_PATH:logs/boot-mcp.log}
+  level:
+    root: ${LOG_LEVEL_ROOT:INFO}
+    com.boot.mcp: ${LOG_LEVEL:INFO}
+
+management:
+  otlp:
+    metrics:
+      export:
+        enabled: ${OTEL_EXPORTER_ENABLED:false}
+  opentelemetry:
+    tracing:
+      export:
+        otlp:
+          enabled: ${OTEL_EXPORTER_ENABLED:false}
+  endpoints:
+    web:
+      exposure:
+        include: health,info,modulith,metrics
+  endpoint:
+    health:
+      probes:
+        enabled: true
+      show-details: never
+      group:
+        liveness:
+          include: livenessState
+        readiness:
+          include: readinessState
+  health:
+    livenessstate:
+      enabled: true
+    readinessstate:
+      enabled: true
+  info:
+    java:
+      enabled: true
+
+info:
+  app:
+    name: boot-mcp
+    description: "OAuth2-secured Modular Monolith MCP Server"

@@ -1,0 +1,95 @@
+server:
+  port: ${SERVER_PORT:9000}
+  shutdown: graceful
+  forward-headers-strategy: framework
+  max-http-request-header-size: 8KB
+  compression:
+    enabled: true
+    min-response-size: 1KB
+  error:
+    include-message: never
+    include-stacktrace: never
+    include-binding-errors: never
+
+spring:
+  application:
+    name: boot-authorization
+  lifecycle:
+    timeout-per-shutdown-phase: 30s
+  threads:
+    virtual:
+      enabled: true
+  main:
+    banner-mode: "off"
+  jackson:
+    default-property-inclusion: non_null
+
+boot:
+  auth:
+    issuer-uri: ${AUTH_ISSUER_URI:http://localhost:9000}
+    audience: ${AUTH_AUDIENCE:boot-mcp}
+    access-token-ttl: ${AUTH_ACCESS_TOKEN_TTL:1h}
+    refresh-token-ttl: ${AUTH_REFRESH_TOKEN_TTL:24h}
+    jwk:
+      key-id: ${AUTH_JWK_KEY_ID:boot-auth-rsa-1}
+      public-key-path: ${AUTH_JWK_PUBLIC_KEY_PATH:}
+      private-key-path: ${AUTH_JWK_PRIVATE_KEY_PATH:}
+      public-key-pem: ${AUTH_JWK_PUBLIC_PEM:}
+      private-key-pem: ${AUTH_JWK_PRIVATE_PEM:}
+    clients:
+      client-agent:
+        client-secret: ${MCP_CLIENT_SECRET:local-dev-secret}
+        tenant-id: ${MCP_TENANT_ID:default}
+        scopes:
+          - mcp:tools:read
+          - mcp:tools:execute
+          - mcp:tools:write
+          - mcp:resources:read
+          - mcp:prompts:read
+        roles:
+          - AGENT_CLIENT
+
+logging:
+  file:
+    name: ${LOG_PATH:logs/boot-authorization.log}
+  level:
+    root: ${LOG_LEVEL_ROOT:INFO}
+    com.boot.authorization: ${LOG_LEVEL:INFO}
+
+management:
+  otlp:
+    metrics:
+      export:
+        enabled: ${OTEL_EXPORTER_ENABLED:false}
+  opentelemetry:
+    tracing:
+      export:
+        otlp:
+          enabled: ${OTEL_EXPORTER_ENABLED:false}
+  endpoints:
+    web:
+      exposure:
+        include: health,info,modulith,metrics
+  endpoint:
+    health:
+      probes:
+        enabled: true
+      show-details: never
+      group:
+        liveness:
+          include: livenessState
+        readiness:
+          include: readinessState
+  health:
+    livenessstate:
+      enabled: true
+    readinessstate:
+      enabled: true
+  info:
+    java:
+      enabled: true
+
+info:
+  app:
+    name: boot-authorization
+    description: "OAuth 2.1 / OIDC Authorization Server for boot-agent"

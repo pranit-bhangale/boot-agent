@@ -1,0 +1,24 @@
+boot:
+  mcp:
+    security:
+      expected-audience: ${MCP_EXPECTED_AUDIENCE:boot-mcp}
+      issuer-uri: ${OAUTH2_ISSUER_URI}
+      jwk-set-uri: ${OAUTH2_JWK_SET_URI}
+      public-key-path: ${OAUTH2_PUBLIC_KEY_PATH:}
+
+springdoc:
+  api-docs:
+    enabled: false
+  swagger-ui:
+    enabled: false
+
+management:
+  otlp:
+    metrics:
+      export:
+        enabled: ${OTEL_EXPORTER_ENABLED:true}
+  opentelemetry:
+    tracing:
+      export:
+        otlp:
+          enabled: ${OTEL_EXPORTER_ENABLED:true}
