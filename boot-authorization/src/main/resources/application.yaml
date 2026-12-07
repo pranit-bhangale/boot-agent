@@ -1,16 +1,14 @@
 server:
   port: ${SERVER_PORT:9000}
   shutdown: graceful
-  forward-headers-strategy: framework
   max-http-request-header-size: 8KB
   compression:
     enabled: true
     min-response-size: 1KB
-  error:
-    include-message: never
-    include-stacktrace: never
-    include-binding-errors: never
-
+  request:
+    header:
+      forwarded:
+        strategy: framework
 spring:
   application:
     name: boot-authorization
@@ -23,7 +21,11 @@ spring:
     banner-mode: "off"
   jackson:
     default-property-inclusion: non_null
-
+  web:
+    error:
+      include-binding-errors: never
+      include-stacktrace: never
+      include-message: never
 boot:
   auth:
     issuer-uri: ${AUTH_ISSUER_URI:http://localhost:9000}
@@ -32,8 +34,8 @@ boot:
     refresh-token-ttl: ${AUTH_REFRESH_TOKEN_TTL:24h}
     jwk:
       key-id: ${AUTH_JWK_KEY_ID:boot-auth-rsa-1}
-      public-key-path: ${AUTH_JWK_PUBLIC_KEY_PATH:}
-      private-key-path: ${AUTH_JWK_PRIVATE_KEY_PATH:}
+      public-key-path: ${AUTH_JWK_PUBLIC_KEY_PATH:key/public_key.pem}
+      private-key-path: ${AUTH_JWK_PRIVATE_KEY_PATH:key/private_key.pem}
       public-key-pem: ${AUTH_JWK_PUBLIC_PEM:}
       private-key-pem: ${AUTH_JWK_PRIVATE_PEM:}
     clients:
@@ -48,24 +50,25 @@ boot:
           - mcp:prompts:read
         roles:
           - AGENT_CLIENT
-
 logging:
   file:
     name: ${LOG_PATH:logs/boot-authorization.log}
   level:
     root: ${LOG_LEVEL_ROOT:INFO}
     com.boot.authorization: ${LOG_LEVEL:INFO}
-
 management:
   otlp:
     metrics:
       export:
         enabled: ${OTEL_EXPORTER_ENABLED:false}
-  opentelemetry:
-    tracing:
-      export:
-        otlp:
-          enabled: ${OTEL_EXPORTER_ENABLED:false}
+  tracing:
+    export:
+      otlp:
+        enabled: ${OTEL_EXPORTER_ENABLED:false}
+  logging:
+    export:
+      otlp:
+        enabled: ${OTEL_EXPORTER_ENABLED:false}
   endpoints:
     web:
       exposure:
@@ -77,9 +80,11 @@ management:
       show-details: never
       group:
         liveness:
-          include: livenessState
+          include:
+            - livenessState
         readiness:
-          include: readinessState
+          include:
+            - readinessState
   health:
     livenessstate:
       enabled: true

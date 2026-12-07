@@ -1,15 +1,14 @@
 server:
   port: ${SERVER_PORT:8080}
   shutdown: graceful
-  forward-headers-strategy: framework
   max-http-request-header-size: 8KB
   compression:
     enabled: true
     min-response-size: 1KB
-  error:
-    include-message: never
-    include-stacktrace: never
-    include-binding-errors: never
+  request:
+    header:
+      forwarded:
+        strategy: framework
 
 spring:
   application:
@@ -24,7 +23,7 @@ spring:
   jackson:
     default-property-inclusion: non_null
   http:
-    client:
+    clients:
       connect-timeout: 10s
       read-timeout: 120s
   security:
@@ -57,10 +56,9 @@ spring:
       api-key: ${CHAT_KEY:not-configured}
       base-url: ${CHAT_BASE_URL:https://api.openai.com}
       chat:
-        options:
-          model: ${CHAT_MODEL:gpt-4o-mini}
-          temperature: 0.2
-          max-completion-tokens: 2048
+        model: ${CHAT_MODEL:gpt-4o-mini}
+        max-completion-tokens: 2048
+        temperature: 0.2
     chat:
       client:
         enabled: true
@@ -82,6 +80,11 @@ spring:
             boot-mcp:
               url: ${MCP_SERVER_URL:http://localhost:8081}
               endpoint: /mcp
+  web:
+    error:
+      include-message: never
+      include-binding-errors: never
+      include-stacktrace: never
 
 boot:
   agent:
@@ -143,11 +146,14 @@ management:
     metrics:
       export:
         enabled: ${OTEL_EXPORTER_ENABLED:false}
-  opentelemetry:
-    tracing:
-      export:
-        otlp:
-          enabled: ${OTEL_EXPORTER_ENABLED:false}
+  tracing:
+    export:
+      otlp:
+        enabled: ${OTEL_EXPORTER_ENABLED:false}
+  logging:
+    export:
+      otlp:
+        enabled: ${OTEL_EXPORTER_ENABLED:false}
   endpoints:
     web:
       exposure:
@@ -159,9 +165,11 @@ management:
       show-details: never
       group:
         liveness:
-          include: livenessState
+          include:
+          - livenessState
         readiness:
-          include: readinessState
+          include:
+          - readinessState
   health:
     livenessstate:
       enabled: true

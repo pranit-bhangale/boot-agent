@@ -24,18 +24,6 @@ public record AuthServerProperties(
         Map<String, @Valid ClientSpec> clients
 ) {
     public AuthServerProperties {
-        if (issuerUri == null || issuerUri.isBlank()) {
-            issuerUri = "http://localhost:9000";
-        }
-        if (audience == null || audience.isBlank()) {
-            audience = "boot-mcp";
-        }
-        if (accessTokenTtl == null || accessTokenTtl.isNegative() || accessTokenTtl.isZero()) {
-            accessTokenTtl = Duration.ofHours(1);
-        }
-        if (refreshTokenTtl == null || refreshTokenTtl.isNegative() || refreshTokenTtl.isZero()) {
-            refreshTokenTtl = Duration.ofHours(24);
-        }
         if (jwk == null) {
             jwk = new JwkSpec("boot-auth-rsa-1", "", "", "", "");
         }
@@ -75,9 +63,6 @@ public record AuthServerProperties(
             List<String> roles
     ) {
         public ClientSpec {
-            if (tenantId == null || tenantId.isBlank()) {
-                tenantId = "default";
-            }
             scopes = scopes != null ? List.copyOf(scopes) : List.of();
             roles = roles != null ? List.copyOf(roles) : List.of();
         }

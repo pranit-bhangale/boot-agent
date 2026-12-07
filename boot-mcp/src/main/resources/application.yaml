@@ -1,15 +1,14 @@
 server:
   port: ${SERVER_PORT:8081}
   shutdown: graceful
-  forward-headers-strategy: framework
   max-http-request-header-size: 8KB
   compression:
     enabled: true
     min-response-size: 1KB
-  error:
-    include-message: never
-    include-stacktrace: never
-    include-binding-errors: never
+  request:
+    header:
+      forwarded:
+        strategy: framework
 
 spring:
   application:
@@ -24,7 +23,7 @@ spring:
   jackson:
     default-property-inclusion: non_null
   http:
-    client:
+    clients:
       connect-timeout: 10s
       read-timeout: 30s
   ai:
@@ -45,7 +44,11 @@ spring:
           resource: true
           prompt: true
           completion: true
-
+  web:
+    error:
+      include-binding-errors: never
+      include-stacktrace: never
+      include-message: never
 boot:
   mcp:
     connectors:
@@ -57,8 +60,7 @@ boot:
       expected-audience: ${MCP_EXPECTED_AUDIENCE:boot-mcp}
       issuer-uri: ${OAUTH2_ISSUER_URI:http://localhost:9000}
       jwk-set-uri: ${OAUTH2_JWK_SET_URI:http://localhost:9000/oauth2/jwks}
-      public-key-path: ${OAUTH2_PUBLIC_KEY_PATH:}
-
+      public-key-path: ${OAUTH2_PUBLIC_KEY_PATH:key/public_key.pem}
 logging:
   file:
     name: ${LOG_PATH:logs/boot-mcp.log}
@@ -71,11 +73,15 @@ management:
     metrics:
       export:
         enabled: ${OTEL_EXPORTER_ENABLED:false}
-  opentelemetry:
-    tracing:
-      export:
-        otlp:
-          enabled: ${OTEL_EXPORTER_ENABLED:false}
+  tracing:
+    export:
+      otlp:
+        enabled: ${OTEL_EXPORTER_ENABLED:false}
+  logging:
+    export:
+      otlp:
+        enabled: ${OTEL_EXPORTER_ENABLED:false}
+
   endpoints:
     web:
       exposure:
@@ -87,9 +93,11 @@ management:
       show-details: never
       group:
         liveness:
-          include: livenessState
+          include:
+            - livenessState
         readiness:
-          include: readinessState
+          include:
+            - readinessState
   health:
     livenessstate:
       enabled: true

@@ -35,10 +35,8 @@ class AgentAuditListener {
     @Async
     @EventListener
     void onToolApproval(ToolApprovalAuditEvent event) {
-        this.meters.counter("boot.agent.hitl.decisions",
-                "tool", event.toolName(),
-                "approved", String.valueOf(event.approved())
-        ).increment();
+        this.meters.counter("boot.agent.hitl.decisions", "tool", event.toolName(),
+                "approved", String.valueOf(event.approved())).increment();
         log.info("[AUDIT] [HITL] tool={}, callId={}, approved={}, session={}, reason={}",
                 event.toolName(), event.toolCallId(), event.approved(), event.allowForSession(), event.reason());
     }
@@ -48,8 +46,7 @@ class AgentAuditListener {
     void onChatCompleted(ChatTurnCompletedEvent event) {
         this.meters.counter("boot.agent.chat.turns",
                 "blocked", String.valueOf(event.blockedByGuardrail()),
-                "aborted", String.valueOf(event.abortedByHuman())
-        ).increment();
+                "aborted", String.valueOf(event.abortedByHuman())).increment();
         log.info("[AUDIT] [CHAT] conversation={}, blocked={}, aborted={}, durationMs={}",
                 event.conversationId(), event.blockedByGuardrail(), event.abortedByHuman(), event.durationMs());
     }
