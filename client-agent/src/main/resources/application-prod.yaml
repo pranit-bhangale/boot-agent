@@ -1,3 +1,6 @@
+server:
+  port: ${SERVER_PORT:8080}
+
 spring:
   security:
     user:
@@ -7,8 +10,17 @@ spring:
       client:
         registration:
           boot-mcp:
+            provider: auth-server
             client-id: ${MCP_CLIENT_ID}
             client-secret: ${MCP_CLIENT_SECRET}
+            client-authentication-method: client_secret_basic
+            authorization-grant-type: client_credentials
+            scope:
+              - mcp:tools:read
+              - mcp:tools:execute
+              - mcp:tools:write
+              - mcp:resources:read
+              - mcp:prompts:read
         provider:
           auth-server:
             token-uri: ${OAUTH2_TOKEN_URI}
@@ -17,13 +29,25 @@ spring:
       api-key: ${CHAT_KEY}
       base-url: ${CHAT_BASE_URL}
       chat:
-        model: ${CHAT_MODEL}
+        options:
+          model: ${CHAT_MODEL}
+          temperature: 0.2
+          max-completion-tokens: 2048
     mcp:
       client:
+        enabled: ${MCP_CLIENT_ENABLED:true}
+        name: client-agent
+        version: 1.0.0
+        type: SYNC
+        initialized: ${MCP_INITIALIZE_ON_STARTUP:true}
+        request-timeout: 20s
+        toolcallback:
+          enabled: true
         streamable-http:
           connections:
             boot-mcp:
               url: ${MCP_SERVER_URL}
+              endpoint: /mcp
 
 springdoc:
   api-docs:
@@ -31,22 +55,41 @@ springdoc:
   swagger-ui:
     enabled: false
 
+logging:
+  file:
+    name: ${LOG_PATH:logs/client-agent.log}
+  threshold:
+    console: ${CONSOLE_LOG_THRESHOLD:WARN}
+  level:
+    root: ${LOG_LEVEL_ROOT:INFO}
+    com.boot.agent: ${LOG_LEVEL:INFO}
+
 management:
   otlp:
     metrics:
       export:
         enabled: ${OTEL_EXPORTER_ENABLED:true}
-        url: http://localhost:4318/v1/metrics
   opentelemetry:
     tracing:
       export:
         otlp:
-          endpoint: http://localhost:4318/v1/traces
-    logging:
-      export:
-        otlp:
-          endpoint: http://localhost:4318/v1/logs
-  tracing:
-    sampling:
-      probability: 1.0 # Defaults to 0.1 (10%); set to 1.0 in dev to see all traces
-
+          enabled: ${OTEL_EXPORTER_ENABLED:true}
+  endpoints:
+    web:
+      exposure:
+        include: health,info,metrics
+  endpoint:
+    health:
+      probes:
+        enabled: true
+      show-details: never
+      group:
+        liveness:
+          include: livenessState
+        readiness:
+          include: readinessState
+  health:
+    livenessstate:
+      enabled: true
+    readinessstate:
+      enabled: true

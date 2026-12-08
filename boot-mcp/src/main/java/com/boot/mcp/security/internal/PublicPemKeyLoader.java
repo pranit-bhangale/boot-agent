@@ -48,6 +48,12 @@ class PublicPemKeyLoader {
         if (Files.exists(path)) {
             return Files.readString(path, StandardCharsets.UTF_8);
         }
+        if (!path.isAbsolute()) {
+            Path parentRelative = Path.of("..", keyPath).normalize();
+            if (Files.exists(parentRelative)) {
+                return Files.readString(parentRelative, StandardCharsets.UTF_8);
+            }
+        }
         return readResource(keyPath);
     }
 

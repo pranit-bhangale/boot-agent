@@ -1,6 +1,7 @@
 package com.boot.agent.security.internal;
 
 import com.boot.agent.security.api.ClientSecurityProperties;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -24,7 +25,7 @@ import org.springframework.security.web.SecurityFilterChain;
 @Configuration
 @EnableWebSecurity
 @EnableConfigurationProperties(ClientSecurityProperties.class)
-class ClientSecurityConfig {
+class ClientSecurityConfiguration {
 
     @Bean
     SecurityFilterChain clientSecurityFilterChain(HttpSecurity http) throws Exception {
@@ -42,15 +43,19 @@ class ClientSecurityConfig {
     @Bean
     @Primary
     OAuth2AuthorizedClientManager authorizedClientManager(
-            ClientRegistrationRepository clientRegistrations,
-            OAuth2AuthorizedClientService authorizedClientService
+            ObjectProvider<ClientRegistrationRepository> clientRegistrationsProvider,
+            ObjectProvider<OAuth2AuthorizedClientService> authorizedClientServiceProvider
     ) {
+        ClientRegistrationRepository registrations = clientRegistrationsProvider.getIfAvailable();
+        OAuth2AuthorizedClientService clientService = authorizedClientServiceProvider.getIfAvailable();
+        if (registrations == null || clientService == null) {
+            return authorizeRequest -> null;
+        }
         OAuth2AuthorizedClientProvider provider = OAuth2AuthorizedClientProviderBuilder.builder()
                 .clientCredentials()
                 .refreshToken()
                 .build();
-        var manager = new AuthorizedClientServiceOAuth2AuthorizedClientManager(
-                clientRegistrations, authorizedClientService);
+        var manager = new AuthorizedClientServiceOAuth2AuthorizedClientManager(registrations, clientService);
         manager.setAuthorizedClientProvider(provider);
         return manager;
     }

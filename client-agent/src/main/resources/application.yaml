@@ -1,18 +1,20 @@
 server:
-  port: ${SERVER_PORT:8080}
   shutdown: graceful
+  forward-headers-strategy: framework
   max-http-request-header-size: 8KB
   compression:
     enabled: true
     min-response-size: 1KB
-  request:
-    header:
-      forwarded:
-        strategy: framework
+  error:
+    include-message: never
+    include-stacktrace: never
+    include-binding-errors: never
 
 spring:
   application:
     name: client-agent
+  profiles:
+    active: ${SPRING_PROFILES_ACTIVE:local}
   lifecycle:
     timeout-per-shutdown-phase: 30s
   threads:
@@ -23,68 +25,19 @@ spring:
   jackson:
     default-property-inclusion: non_null
   http:
-    clients:
+    client:
       connect-timeout: 10s
       read-timeout: 120s
-  security:
-    user:
-      name: ${AGENT_API_USER:agent}
-      password: ${AGENT_API_PASSWORD:agent-local-pass}
-    oauth2:
-      client:
-        registration:
-          boot-mcp:
-            provider: auth-server
-            client-id: ${MCP_CLIENT_ID:client-agent}
-            client-secret: ${MCP_CLIENT_SECRET:local-dev-secret}
-            client-authentication-method: client_secret_basic
-            authorization-grant-type: client_credentials
-            scope:
-              - mcp:tools:read
-              - mcp:tools:execute
-              - mcp:tools:write
-              - mcp:resources:read
-              - mcp:prompts:read
-        provider:
-          auth-server:
-            token-uri: ${OAUTH2_TOKEN_URI:http://localhost:9000/oauth2/token}
   shell:
     interactive:
       enabled: true
   ai:
-    openai:
-      api-key: ${CHAT_KEY:not-configured}
-      base-url: ${CHAT_BASE_URL:https://api.openai.com}
-      chat:
-        model: ${CHAT_MODEL:gpt-4o-mini}
-        max-completion-tokens: 2048
-        temperature: 0.2
     chat:
       client:
         enabled: true
         tool-search-advisor:
           enabled: true
           tool-index-type: regex
-    mcp:
-      client:
-        enabled: ${MCP_CLIENT_ENABLED:true}
-        name: client-agent
-        version: 1.0.0
-        type: SYNC
-        initialized: ${MCP_INITIALIZE_ON_STARTUP:true}
-        request-timeout: 20s
-        toolcallback:
-          enabled: true
-        streamable-http:
-          connections:
-            boot-mcp:
-              url: ${MCP_SERVER_URL:http://localhost:8081}
-              endpoint: /mcp
-  web:
-    error:
-      include-message: never
-      include-binding-errors: never
-      include-stacktrace: never
 
 boot:
   agent:
@@ -131,53 +84,6 @@ boot:
         - "\\bsk-[A-Za-z0-9_-]{20,}"
       scope:
         enabled: false
-
-logging:
-  file:
-    name: ${LOG_PATH:logs/client-agent.log}
-  threshold:
-    console: ${CONSOLE_LOG_THRESHOLD:WARN}
-  level:
-    root: ${LOG_LEVEL_ROOT:INFO}
-    com.boot.agent: ${LOG_LEVEL:INFO}
-
-management:
-  otlp:
-    metrics:
-      export:
-        enabled: ${OTEL_EXPORTER_ENABLED:false}
-  tracing:
-    export:
-      otlp:
-        enabled: ${OTEL_EXPORTER_ENABLED:false}
-  logging:
-    export:
-      otlp:
-        enabled: ${OTEL_EXPORTER_ENABLED:false}
-  endpoints:
-    web:
-      exposure:
-        include: health,info,modulith,metrics
-  endpoint:
-    health:
-      probes:
-        enabled: true
-      show-details: never
-      group:
-        liveness:
-          include:
-          - livenessState
-        readiness:
-          include:
-          - readinessState
-  health:
-    livenessstate:
-      enabled: true
-    readinessstate:
-      enabled: true
-  info:
-    java:
-      enabled: true
 
 info:
   app:

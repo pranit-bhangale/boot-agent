@@ -1,5 +1,13 @@
+server:
+  port: ${SERVER_PORT:8081}
+
 boot:
   mcp:
+    connectors:
+      default-timeout: 15s
+      cache-ttl: 60s
+      rate-limit-max-requests: 120
+      rate-limit-window: 60s
     security:
       expected-audience: ${MCP_EXPECTED_AUDIENCE:boot-mcp}
       issuer-uri: ${OAUTH2_ISSUER_URI}
@@ -12,22 +20,39 @@ springdoc:
   swagger-ui:
     enabled: false
 
+logging:
+  file:
+    name: ${LOG_PATH:logs/boot-mcp.log}
+  level:
+    root: ${LOG_LEVEL_ROOT:INFO}
+    com.boot.mcp: ${LOG_LEVEL:INFO}
+
 management:
   otlp:
     metrics:
       export:
         enabled: ${OTEL_EXPORTER_ENABLED:true}
-        url: http://localhost:4318/v1/metrics
   opentelemetry:
     tracing:
       export:
         otlp:
-          endpoint: http://localhost:4318/v1/traces
-    logging:
-      export:
-        otlp:
-          endpoint: http://localhost:4318/v1/logs
-  tracing:
-    sampling:
-      probability: 1.0 # Defaults to 0.1 (10%); set to 1.0 in dev to see all traces
-
+          enabled: ${OTEL_EXPORTER_ENABLED:true}
+  endpoints:
+    web:
+      exposure:
+        include: health,info,metrics
+  endpoint:
+    health:
+      probes:
+        enabled: true
+      show-details: never
+      group:
+        liveness:
+          include: livenessState
+        readiness:
+          include: readinessState
+  health:
+    livenessstate:
+      enabled: true
+    readinessstate:
+      enabled: true

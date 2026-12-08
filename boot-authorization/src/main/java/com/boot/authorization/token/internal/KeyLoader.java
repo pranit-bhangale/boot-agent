@@ -48,6 +48,10 @@ class KeyLoader {
         if (trimmed.startsWith("classpath:")) return readKeyFromResource(trimmed.substring("classpath:".length()));
         Path path = Path.of(trimmed);
         if (Files.exists(path)) return Files.readString(path, StandardCharsets.UTF_8);
+        if (!path.isAbsolute()) {
+            Path parentRelative = Path.of("..", trimmed).normalize();
+            if (Files.exists(parentRelative)) return Files.readString(parentRelative, StandardCharsets.UTF_8);
+        }
         return readKeyFromResource(trimmed);
     }
 
