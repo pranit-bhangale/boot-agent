@@ -42,11 +42,10 @@ management:
     metrics:
       export:
         enabled: ${OTEL_EXPORTER_ENABLED:true}
-  opentelemetry:
-    tracing:
-      export:
-        otlp:
-          enabled: ${OTEL_EXPORTER_ENABLED:true}
+  tracing:
+    export:
+      otlp:
+        enabled: ${OTEL_EXPORTER_ENABLED:true}
   endpoints:
     web:
       exposure:
@@ -58,9 +57,11 @@ management:
       show-details: never
       group:
         liveness:
-          include: livenessState
+          include:
+            - livenessState
         readiness:
-          include: readinessState
+          include:
+            - readinessState
   health:
     livenessstate:
       enabled: true
