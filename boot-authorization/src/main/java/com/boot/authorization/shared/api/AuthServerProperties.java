@@ -11,7 +11,7 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * Strongly-typed, JSR-380 validated configuration for the OAuth2 Authorization Server.
+ * Strongly-typed, validated configuration for the OAuth2 Authorization Server.
  */
 @Validated
 @ConfigurationProperties(prefix = "boot.auth")
@@ -23,24 +23,21 @@ public record AuthServerProperties(
         @Valid JwkSpec jwk,
         Map<String, @Valid ClientSpec> clients
 ) {
+
     public AuthServerProperties {
-        if (jwk == null) {
-            jwk = new JwkSpec("boot-auth-rsa-1", "", "", "", "");
-        }
         clients = clients != null ? Map.copyOf(clients) : Map.of();
     }
 
     public record JwkSpec(
             @DefaultValue("boot-auth-rsa-1") String keyId,
-            String publicKeyPath,
-            String privateKeyPath,
-            String publicKeyPem,
-            String privateKeyPem
+            @DefaultValue("") String publicKeyPath,
+            @DefaultValue("") String privateKeyPath,
+            @DefaultValue("") String publicKeyPem,
+            @DefaultValue("") String privateKeyPem
     ) {
-        public JwkSpec {
-            if (keyId == null || keyId.isBlank()) {
-                keyId = "boot-auth-rsa-1";
-            }
+
+        private static boolean hasText(String value) {
+            return value != null && !value.isBlank();
         }
 
         public boolean hasPemPaths() {
@@ -49,10 +46,6 @@ public record AuthServerProperties(
 
         public boolean hasInlinePem() {
             return hasText(publicKeyPem) && hasText(privateKeyPem);
-        }
-
-        private static boolean hasText(String value) {
-            return value != null && !value.isBlank();
         }
     }
 

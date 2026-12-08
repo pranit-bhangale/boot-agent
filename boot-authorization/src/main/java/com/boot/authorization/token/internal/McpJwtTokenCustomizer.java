@@ -42,9 +42,7 @@ class McpJwtTokenCustomizer implements OAuth2TokenCustomizer<JwtEncodingContext>
         context.getClaims().claim("client_id", clientId);
         this.clientCatalog.findByClientId(clientId).ifPresent(descriptor -> {
             context.getClaims().claim("tenant_id", descriptor.tenantId());
-            if (!descriptor.roles().isEmpty()) {
-                context.getClaims().claim("roles", descriptor.roles());
-            }
+            if (!descriptor.roles().isEmpty()) context.getClaims().claim("roles", descriptor.roles());
         });
         String grantType = Objects.requireNonNull(context.getAuthorizationGrantType(),
                 "Authorization grant type must not be null").getValue();

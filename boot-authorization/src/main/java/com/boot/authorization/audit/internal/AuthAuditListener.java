@@ -23,9 +23,10 @@ class AuthAuditListener {
     @Async
     @EventListener
     void onTokenIssued(TokenIssuedEvent event) {
-        this.meters
-                .counter("boot.auth.tokens.issued", "client", event.clientId(), "grant", event.grantType())
-                .increment();
+        this.meters.counter(
+                "boot.auth.tokens.issued",
+                "client", event.clientId(),
+                "grant", event.grantType()).increment();
         log.info("[AUTH-AUDIT] [TOKEN-ISSUED] client: [{}], grant: [{}], audience: [{}], scopes: [{}]",
                 event.clientId(), event.grantType(), event.audience(), event.scopes());
     }
