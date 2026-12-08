@@ -9,12 +9,9 @@ import org.springframework.context.annotation.Primary;
 import org.springframework.security.config.Customizer;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
+import org.springframework.security.config.annotation.web.configurers.AbstractHttpConfigurer;
 import org.springframework.security.config.http.SessionCreationPolicy;
-import org.springframework.security.oauth2.client.AuthorizedClientServiceOAuth2AuthorizedClientManager;
-import org.springframework.security.oauth2.client.OAuth2AuthorizedClientManager;
-import org.springframework.security.oauth2.client.OAuth2AuthorizedClientProvider;
-import org.springframework.security.oauth2.client.OAuth2AuthorizedClientProviderBuilder;
-import org.springframework.security.oauth2.client.OAuth2AuthorizedClientService;
+import org.springframework.security.oauth2.client.*;
 import org.springframework.security.oauth2.client.registration.ClientRegistrationRepository;
 import org.springframework.security.web.SecurityFilterChain;
 
@@ -28,9 +25,9 @@ import org.springframework.security.web.SecurityFilterChain;
 class ClientSecurityConfiguration {
 
     @Bean
-    SecurityFilterChain clientSecurityFilterChain(HttpSecurity http) throws Exception {
+    SecurityFilterChain clientSecurityFilterChain(HttpSecurity http) {
         return http
-                .csrf(csrf -> csrf.disable())
+                .csrf(AbstractHttpConfigurer::disable)
                 .sessionManagement(sm -> sm.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers("/actuator/health/**", "/actuator/info").permitAll()
@@ -48,9 +45,7 @@ class ClientSecurityConfiguration {
     ) {
         ClientRegistrationRepository registrations = clientRegistrationsProvider.getIfAvailable();
         OAuth2AuthorizedClientService clientService = authorizedClientServiceProvider.getIfAvailable();
-        if (registrations == null || clientService == null) {
-            return authorizeRequest -> null;
-        }
+        if (registrations == null || clientService == null) return _ -> null;
         OAuth2AuthorizedClientProvider provider = OAuth2AuthorizedClientProviderBuilder.builder()
                 .clientCredentials()
                 .refreshToken()

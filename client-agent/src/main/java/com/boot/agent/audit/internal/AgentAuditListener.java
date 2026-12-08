@@ -25,17 +25,18 @@ class AgentAuditListener {
     @Async
     @EventListener
     void onGuardrailBlocked(GuardrailBlockedEvent event) {
-        this.meters.counter("boot.agent.guardrail.blocks",
+        this.meters.counter(
+                "boot.agent.guardrail.blocks",
                 "phase", event.phase().name(),
-                "rule", event.ruleName()
-        ).increment();
+                "rule", event.ruleName()).increment();
         log.warn("[AUDIT] [GUARDRAIL] phase={}, rule={}", event.phase(), event.ruleName());
     }
 
     @Async
     @EventListener
     void onToolApproval(ToolApprovalAuditEvent event) {
-        this.meters.counter("boot.agent.hitl.decisions", "tool", event.toolName(),
+        this.meters.counter(
+                "boot.agent.hitl.decisions", "tool", event.toolName(),
                 "approved", String.valueOf(event.approved())).increment();
         log.info("[AUDIT] [HITL] tool={}, callId={}, approved={}, session={}, reason={}",
                 event.toolName(), event.toolCallId(), event.approved(), event.allowForSession(), event.reason());
@@ -44,7 +45,8 @@ class AgentAuditListener {
     @Async
     @EventListener
     void onChatCompleted(ChatTurnCompletedEvent event) {
-        this.meters.counter("boot.agent.chat.turns",
+        this.meters.counter(
+                "boot.agent.chat.turns",
                 "blocked", String.valueOf(event.blockedByGuardrail()),
                 "aborted", String.valueOf(event.abortedByHuman())).increment();
         log.info("[AUDIT] [CHAT] conversation={}, blocked={}, aborted={}, durationMs={}",

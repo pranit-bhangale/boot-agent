@@ -8,9 +8,9 @@ import com.boot.agent.hitl.api.HumanApprovalAbortException;
 import com.boot.agent.shared.api.AgentJsonSupport;
 import com.boot.agent.shared.api.AgentTurnResult;
 import com.boot.agent.shared.api.AgentTurnResult.ToolExecutionSummary;
-import lombok.extern.slf4j.Slf4j;
 import org.springframework.ai.chat.client.ChatClient;
-import org.springframework.ai.chat.memory.ChatMemory;
+import org.springframework.ai.session.SessionService;
+import org.springframework.ai.session.advisor.SessionAdvisors;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.http.codec.ServerSentEvent;
@@ -18,7 +18,6 @@ import org.springframework.stereotype.Service;
 import reactor.core.publisher.Flux;
 import reactor.core.publisher.Sinks;
 
-import java.time.Instant;
 import java.util.List;
 import java.util.concurrent.CopyOnWriteArrayList;
 
@@ -26,25 +25,32 @@ import java.util.concurrent.CopyOnWriteArrayList;
  * Default {@link AgentChatService} coordinating guardrails, memory, tool-call observation,
  * and HITL execution.
  */
-@Slf4j
 @Service
 class DefaultAgentChatService implements AgentChatService {
 
     private final ObjectProvider<ChatClient> chatClientProvider;
-    private final ChatMemory chatMemory;
+    private final SessionService sessionService;
     private final GuardrailService guardrailService;
     private final ApplicationEventPublisher events;
 
     DefaultAgentChatService(
             ObjectProvider<ChatClient> chatClientProvider,
-            ChatMemory chatMemory,
+            SessionService sessionService,
             GuardrailService guardrailService,
             ApplicationEventPublisher events
     ) {
         this.chatClientProvider = chatClientProvider;
-        this.chatMemory = chatMemory;
+        this.sessionService = sessionService;
         this.guardrailService = guardrailService;
         this.events = events;
+    }
+
+    private static String normalizeConvId(String conversationId) {
+        return (conversationId != null && !conversationId.isBlank()) ? conversationId.trim() : "default";
+    }
+
+    private static ServerSentEvent<String> sse(String event, String data) {
+        return ServerSentEvent.<String>builder().event(event).data(data).build();
     }
 
     @Override
@@ -85,15 +91,13 @@ class DefaultAgentChatService implements AgentChatService {
                         .build());
             }
         });
-
         try {
             String answer = chatClient.prompt()
                     .advisors(observer)
-                    .advisors(spec -> spec.param(ChatMemory.CONVERSATION_ID, convId))
+                    .advisors(SessionAdvisors.session(convId))
                     .user(prompt)
                     .call()
                     .content();
-
             String safeText = answer != null ? answer : "";
             long duration = System.currentTimeMillis() - start;
             this.events.publishEvent(ChatTurnCompletedEvent.of(convId, false, false, duration));
@@ -153,7 +157,7 @@ class DefaultAgentChatService implements AgentChatService {
 
         Flux<ServerSentEvent<String>> tokens = chatClient.prompt()
                 .advisors(observer)
-                .advisors(spec -> spec.param(ChatMemory.CONVERSATION_ID, convId))
+                .advisors(SessionAdvisors.session(convId))
                 .user(prompt)
                 .stream()
                 .content()
@@ -167,14 +171,6 @@ class DefaultAgentChatService implements AgentChatService {
 
     @Override
     public void clearConversation(String conversationId) {
-        this.chatMemory.clear(normalizeConvId(conversationId));
-    }
-
-    private static String normalizeConvId(String conversationId) {
-        return (conversationId != null && !conversationId.isBlank()) ? conversationId.trim() : "default";
-    }
-
-    private static ServerSentEvent<String> sse(String event, String data) {
-        return ServerSentEvent.<String>builder().event(event).data(data).build();
+        this.sessionService.delete(normalizeConvId(conversationId));
     }
 }

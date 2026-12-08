@@ -30,9 +30,6 @@ public record GuardrailProperties(
         Scope scope
 ) {
     public GuardrailProperties {
-        if (maxInputLength <= 0) maxInputLength = 2000;
-        if (maxToolArgLength <= 0) maxToolArgLength = 4000;
-        if (regexTimeoutMillis <= 0) regexTimeoutMillis = 250;
         blockedWords = blockedWords != null ? List.copyOf(blockedWords) : List.of();
         inputPatterns = inputPatterns != null ? List.copyOf(inputPatterns) : List.of();
         toolArgPatterns = toolArgPatterns != null ? List.copyOf(toolArgPatterns) : List.of();

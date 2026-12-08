@@ -17,9 +17,7 @@ public record ToolApprovalAuditEvent(
         Instant timestamp
 ) {
     public ToolApprovalAuditEvent {
-        if (timestamp == null) {
-            timestamp = Instant.now();
-        }
+        if (timestamp == null) timestamp = Instant.now();
     }
 
     public static ToolApprovalAuditEvent of(

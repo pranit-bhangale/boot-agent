@@ -25,9 +25,7 @@ class McpCommands {
     @Command(name = "mcp-servers", group = "MCP", description = "Check connectivity to all configured MCP servers")
     String servers() {
         List<McpCatalogService.McpServerStatus> statuses = this.catalog.checkServersAsync().join();
-        if (statuses.isEmpty()) {
-            return "No MCP servers configured or initialized.";
-        }
+        if (statuses.isEmpty()) return "No MCP servers configured or initialized.";
         StringBuilder sb = new StringBuilder("MCP Servers:\n");
         for (var s : statuses) {
             sb.append(" - ").append(s.serverName())
@@ -62,9 +60,7 @@ class McpCommands {
     @Command(name = "mcp-resources", group = "MCP", description = "List resources exposed by connected MCP servers")
     String resources() {
         var resources = this.catalog.listResourcesAsync().join();
-        if (resources.isEmpty()) {
-            return "No MCP resources found.";
-        }
+        if (resources.isEmpty()) return "No MCP resources found.";
         StringBuilder sb = new StringBuilder("MCP Resources (" + resources.size() + "):\n");
         for (var r : resources) {
             sb.append(" - [").append(r.serverName()).append("] ").append(r.uri())
@@ -84,9 +80,7 @@ class McpCommands {
     @Command(name = "mcp-prompts", group = "MCP", description = "List prompts exposed by connected MCP servers")
     String prompts() {
         var prompts = this.catalog.listPromptsAsync().join();
-        if (prompts.isEmpty()) {
-            return "No MCP prompts found.";
-        }
+        if (prompts.isEmpty()) return "No MCP prompts found.";
         StringBuilder sb = new StringBuilder("MCP Prompts (" + prompts.size() + "):\n");
         for (var p : prompts) {
             sb.append(" - [").append(p.serverName()).append("] ").append(p.name())

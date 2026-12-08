@@ -52,11 +52,9 @@ class RegexPatternGuardrailValidator implements GuardrailValidator {
         if (!StringUtils.hasText(text)) return GuardrailResult.success(text);
         List<Pattern> patterns = patternsFor(phase);
         if (patterns.isEmpty()) return GuardrailResult.success(text);
-
         List<GuardrailViolation> violations = new ArrayList<>();
         String fallback = this.properties.violationMessage(phase);
         long budgetNanos = TimeUnit.MILLISECONDS.toNanos(this.properties.regexTimeoutMillis());
-
         for (Pattern pattern : patterns) {
             boolean found;
             try {
@@ -72,9 +70,7 @@ class RegexPatternGuardrailValidator implements GuardrailValidator {
                 }
             }
         }
-        return violations.isEmpty()
-                ? GuardrailResult.success(text)
-                : GuardrailResult.failure(violations, fallback);
+        return violations.isEmpty() ? GuardrailResult.success(text) : GuardrailResult.failure(violations, fallback);
     }
 
     private List<Pattern> patternsFor(ValidationPhase phase) {

@@ -1,14 +1,13 @@
 server:
   shutdown: graceful
-  forward-headers-strategy: framework
   max-http-request-header-size: 8KB
   compression:
     enabled: true
     min-response-size: 1KB
-  error:
-    include-message: never
-    include-stacktrace: never
-    include-binding-errors: never
+  request:
+    header:
+      forwarded:
+        strategy: framework
 
 spring:
   application:
@@ -25,7 +24,7 @@ spring:
   jackson:
     default-property-inclusion: non_null
   http:
-    client:
+    clients:
       connect-timeout: 10s
       read-timeout: 120s
   shell:
@@ -38,6 +37,11 @@ spring:
         tool-search-advisor:
           enabled: true
           tool-index-type: regex
+  web:
+    error:
+      include-message: never
+      include-stacktrace: never
+      include-binding-errors: never
 
 boot:
   agent:

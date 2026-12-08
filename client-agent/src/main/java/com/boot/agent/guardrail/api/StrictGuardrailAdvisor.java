@@ -37,37 +37,42 @@ public class StrictGuardrailAdvisor implements CallAdvisor, StreamAdvisor, Order
     private final Stage stage;
     private final int order;
 
+    private static String extractUserText(ChatClientRequest request) {
+        UserMessage userMessage = request.prompt().getUserMessage();
+        return userMessage.getText() != null ? userMessage.getText() : "";
+    }
+
+    private static String extractResponseText(ChatClientResponse response) {
+        if (response == null || response.chatResponse() == null) return "";
+        StringBuilder sb = new StringBuilder();
+        for (Generation generation : response.chatResponse().getResults()) {
+            String text = generation.getOutput().getText();
+            if (text != null) sb.append(text);
+        }
+        return sb.toString();
+    }
+
     @Override
     public @NonNull ChatClientResponse adviseCall(@NonNull ChatClientRequest request, @NonNull CallAdvisorChain chain) {
-        if (!this.properties.enabled()) {
-            return chain.nextCall(request);
-        }
+        if (!this.properties.enabled()) return chain.nextCall(request);
         if (this.stage == Stage.INPUT) {
             GuardrailResult input = this.guardrailService.evaluate(extractUserText(request), ValidationPhase.INPUT);
-            if (!input.valid()) {
-                return block(request, input, ValidationPhase.INPUT);
-            }
+            if (!input.valid()) return block(request, input, ValidationPhase.INPUT);
             return chain.nextCall(request);
         }
         ChatClientResponse response = chain.nextCall(request);
         String responseText = extractResponseText(response);
-        if (responseText.isEmpty()) {
-            return response;
-        }
+        if (responseText.isEmpty()) return response;
         GuardrailResult output = this.guardrailService.evaluate(responseText, ValidationPhase.OUTPUT);
         return output.valid() ? response : block(request, output, ValidationPhase.OUTPUT);
     }
 
     @Override
     public @NonNull Flux<ChatClientResponse> adviseStream(@NonNull ChatClientRequest request, @NonNull StreamAdvisorChain chain) {
-        if (!this.properties.enabled()) {
-            return chain.nextStream(request);
-        }
+        if (!this.properties.enabled()) return chain.nextStream(request);
         if (this.stage == Stage.INPUT) {
             GuardrailResult input = this.guardrailService.evaluate(extractUserText(request), ValidationPhase.INPUT);
-            if (!input.valid()) {
-                return Flux.just(block(request, input, ValidationPhase.INPUT));
-            }
+            if (!input.valid()) return Flux.just(block(request, input, ValidationPhase.INPUT));
             return chain.nextStream(request);
         }
         return chain.nextStream(request)
@@ -82,9 +87,7 @@ public class StrictGuardrailAdvisor implements CallAdvisor, StreamAdvisor, Order
                     String fullText = textBuffer.toString();
                     if (!fullText.isEmpty()) {
                         GuardrailResult output = this.guardrailService.evaluate(fullText, ValidationPhase.OUTPUT);
-                        if (!output.valid()) {
-                            return Flux.just(block(request, output, ValidationPhase.OUTPUT));
-                        }
+                        if (!output.valid()) return Flux.just(block(request, output, ValidationPhase.OUTPUT));
                     }
                     return Flux.fromIterable(nonEmpty);
                 });
@@ -99,21 +102,6 @@ public class StrictGuardrailAdvisor implements CallAdvisor, StreamAdvisor, Order
                         .build())
                 .context(Map.copyOf(request.context()))
                 .build();
-    }
-
-    private static String extractUserText(ChatClientRequest request) {
-        UserMessage userMessage = request.prompt().getUserMessage();
-        return userMessage != null && userMessage.getText() != null ? userMessage.getText() : "";
-    }
-
-    private static String extractResponseText(ChatClientResponse response) {
-        if (response == null || response.chatResponse() == null) return "";
-        StringBuilder sb = new StringBuilder();
-        for (Generation generation : response.chatResponse().getResults()) {
-            String text = generation.getOutput().getText();
-            if (text != null) sb.append(text);
-        }
-        return sb.toString();
     }
 
     @Override

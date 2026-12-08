@@ -1,12 +1,6 @@
 package com.boot.agent.guardrail.internal;
 
-import com.boot.agent.guardrail.api.GuardrailBlockedEvent;
-import com.boot.agent.guardrail.api.GuardrailProperties;
-import com.boot.agent.guardrail.api.GuardrailResult;
-import com.boot.agent.guardrail.api.GuardrailService;
-import com.boot.agent.guardrail.api.GuardrailViolation;
-import com.boot.agent.guardrail.api.GuardrailViolationException;
-import com.boot.agent.guardrail.api.ValidationPhase;
+import com.boot.agent.guardrail.api.*;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.core.annotation.AnnotationAwareOrderComparator;
@@ -44,28 +38,19 @@ class GuardrailServiceImpl implements GuardrailService {
 
     @Override
     public GuardrailResult evaluate(String text, ValidationPhase phase) {
-        if (!this.properties.enabled()) {
-            return GuardrailResult.success(text);
-        }
+        if (!this.properties.enabled()) return GuardrailResult.success(text);
         String normalized = TextNormalizer.normalize(text);
         List<GuardrailValidator> applicable = this.validators.stream()
                 .filter(v -> v.supports(phase))
                 .toList();
-        if (applicable.isEmpty()) {
-            return GuardrailResult.success(text);
-        }
-
-        if (this.properties.strictMode()) {
-            return evaluateSequential(applicable, normalized, text, phase);
-        }
+        if (applicable.isEmpty()) return GuardrailResult.success(text);
+        if (this.properties.strictMode()) return evaluateSequential(applicable, normalized, text, phase);
         return evaluateParallel(applicable, normalized, text, phase);
     }
 
     private GuardrailResult evaluateSequential(
-            List<GuardrailValidator> applicable,
-            String normalized,
-            String original,
-            ValidationPhase phase
+            List<GuardrailValidator> applicable, String normalized,
+            String original, ValidationPhase phase
     ) {
         for (GuardrailValidator validator : applicable) {
             GuardrailResult result = runValidator(validator, normalized, phase);
@@ -78,10 +63,8 @@ class GuardrailServiceImpl implements GuardrailService {
     }
 
     private GuardrailResult evaluateParallel(
-            List<GuardrailValidator> applicable,
-            String normalized,
-            String original,
-            ValidationPhase phase
+            List<GuardrailValidator> applicable, String normalized,
+            String original, ValidationPhase phase
     ) {
         List<CompletableFuture<GuardrailResult>> futures = applicable.stream()
                 .map(v -> CompletableFuture.supplyAsync(() -> runValidator(v, normalized, phase), this.virtualExecutor))

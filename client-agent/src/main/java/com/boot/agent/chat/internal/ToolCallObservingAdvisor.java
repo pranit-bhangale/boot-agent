@@ -68,8 +68,11 @@ class ToolCallObservingAdvisor implements CallAdvisor, StreamAdvisor {
     private void emitStarts(ChatClientResponse response) {
         ChatResponse chatResponse = response.chatResponse();
         if (chatResponse == null) return;
-        chatResponse.getResults().stream()
-                .flatMap(g -> g.getOutput().getToolCalls().stream())
+        chatResponse.getResults()
+                .stream()
+                .flatMap(g -> g.getOutput()
+                        .getToolCalls()
+                        .stream())
                 .filter(tc -> StringUtils.hasText(tc.name()))
                 .filter(tc -> {
                     String id = StringUtils.hasText(tc.id()) ? tc.id() : tc.name();

@@ -29,21 +29,12 @@ class DefaultToolApprovalPolicy implements ToolApprovalPolicy {
 
     @Override
     public boolean requiresApproval(String toolName, boolean readOnlyHint) {
-        if (toolName == null || toolName.isBlank()) {
-            return true;
-        }
-        if (this.properties.exemptInternalTools().contains(toolName)) {
-            return false;
-        }
-        if (this.sessionAllowedTools.contains(toolName)) {
-            return false;
-        }
+        if (toolName == null || toolName.isBlank()) return true;
+        if (this.properties.exemptInternalTools().contains(toolName)) return false;
+        if (this.sessionAllowedTools.contains(toolName)) return false;
         ApprovalMode current = this.modeRef.get();
-        if (current == ApprovalMode.RISK_BASED && readOnlyHint
-                && this.properties.autoApprovedReadOnlyTools().contains(toolName)) {
-            return false;
-        }
-        return true;
+        return current != ApprovalMode.RISK_BASED || !readOnlyHint
+                || !this.properties.autoApprovedReadOnlyTools().contains(toolName);
     }
 
     @Override
@@ -53,16 +44,12 @@ class DefaultToolApprovalPolicy implements ToolApprovalPolicy {
 
     @Override
     public void setMode(ApprovalMode mode) {
-        if (mode != null) {
-            this.modeRef.set(mode);
-        }
+        if (mode != null) this.modeRef.set(mode);
     }
 
     @Override
     public void allowForSession(String toolName) {
-        if (toolName != null && !toolName.isBlank()) {
-            this.sessionAllowedTools.add(toolName);
-        }
+        if (toolName != null && !toolName.isBlank()) this.sessionAllowedTools.add(toolName);
     }
 
     @Override

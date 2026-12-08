@@ -34,6 +34,15 @@ class DefaultMcpCatalogService implements McpCatalogService {
         this.clientsProvider = clientsProvider;
     }
 
+    private static String safeServerName(McpSyncClient client) {
+        try {
+            var info = client.getServerInfo();
+            if (info != null && info.name() != null) return info.name();
+        } catch (Exception ignored) {
+        }
+        return client.getClientInfo() != null ? client.getClientInfo().name() : "mcp-server";
+    }
+
     @Override
     public CompletableFuture<List<McpServerStatus>> checkServersAsync() {
         return fanOut(client -> {
@@ -44,8 +53,7 @@ class DefaultMcpCatalogService implements McpCatalogService {
                 return List.of(new McpServerStatus(
                         info != null ? info.name() : name,
                         info != null ? info.version() : "unknown",
-                        true,
-                        "Reachable"
+                        true, "Reachable"
                 ));
             } catch (Exception ex) {
                 return List.of(new McpServerStatus(name, "unknown", false, ex.getMessage()));
@@ -57,7 +65,9 @@ class DefaultMcpCatalogService implements McpCatalogService {
     public CompletableFuture<List<McpToolEntry>> listToolsAsync() {
         return fanOut(client -> {
             String server = safeServerName(client);
-            return client.listTools().tools().stream()
+            return client.listTools()
+                    .tools()
+                    .stream()
                     .map(t -> new McpToolEntry(server, t.name(), t.description()))
                     .toList();
         });
@@ -67,7 +77,9 @@ class DefaultMcpCatalogService implements McpCatalogService {
     public CompletableFuture<List<McpResourceEntry>> listResourcesAsync() {
         return fanOut(client -> {
             String server = safeServerName(client);
-            return client.listResources().resources().stream()
+            return client.listResources()
+                    .resources()
+                    .stream()
                     .map(r -> new McpResourceEntry(server, r.uri(), r.name(), r.mimeType(), r.description()))
                     .toList();
         });
@@ -77,14 +89,18 @@ class DefaultMcpCatalogService implements McpCatalogService {
     public CompletableFuture<List<McpPromptEntry>> listPromptsAsync() {
         return fanOut(client -> {
             String server = safeServerName(client);
-            return client.listPrompts().prompts().stream()
+            return client.listPrompts()
+                    .prompts()
+                    .stream()
                     .map(p -> new McpPromptEntry(
                             server,
                             p.name(),
                             p.description(),
                             p.arguments() != null
-                                    ? p.arguments().stream().map(McpSchema.PromptArgument::name).toList()
-                                    : List.of()
+                                    ? p.arguments()
+                                    .stream()
+                                    .map(McpSchema.PromptArgument::name)
+                                    .toList() : List.of()
                     ))
                     .toList();
         });
@@ -127,31 +143,18 @@ class DefaultMcpCatalogService implements McpCatalogService {
 
     private <T> CompletableFuture<List<T>> fanOut(Function<McpSyncClient, List<T>> query) {
         List<McpSyncClient> clients = this.clientsProvider.getIfAvailable(List::of);
-        if (clients.isEmpty()) {
-            return CompletableFuture.completedFuture(List.of());
-        }
+        if (clients.isEmpty()) return CompletableFuture.completedFuture(List.of());
         List<CompletableFuture<List<T>>> futures = clients.stream()
                 .map(client -> CompletableFuture.supplyAsync(() -> query.apply(client), this.virtualExecutor)
                         .orTimeout(DISCOVERY_TIMEOUT_MS, TimeUnit.MILLISECONDS)
                         .exceptionally(ex -> {
-                            log.warn("[MCP] [DISCOVERY-FAILED] server={}, reason={}",
-                                    safeServerName(client), ex.getMessage());
+                            log.warn("[MCP] [DISCOVERY-FAILED] server={}, reason={}", safeServerName(client), ex.getMessage());
                             return List.of();
                         }))
                 .toList();
-
         return CompletableFuture.allOf(futures.toArray(CompletableFuture[]::new))
                 .thenApply(ignored -> futures.stream()
                         .flatMap(f -> f.join().stream())
                         .toList());
-    }
-
-    private static String safeServerName(McpSyncClient client) {
-        try {
-            var info = client.getServerInfo();
-            if (info != null && info.name() != null) return info.name();
-        } catch (Exception ignored) {
-        }
-        return client.getClientInfo() != null ? client.getClientInfo().name() : "mcp-server";
     }
 }

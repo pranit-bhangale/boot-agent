@@ -29,10 +29,9 @@ spring:
       api-key: ${CHAT_KEY}
       base-url: ${CHAT_BASE_URL}
       chat:
-        options:
-          model: ${CHAT_MODEL}
-          temperature: 0.2
-          max-completion-tokens: 2048
+        model: ${CHAT_MODEL}
+        max-completion-tokens: 2048
+        temperature: 0.2
     mcp:
       client:
         enabled: ${MCP_CLIENT_ENABLED:true}
@@ -69,11 +68,10 @@ management:
     metrics:
       export:
         enabled: ${OTEL_EXPORTER_ENABLED:true}
-  opentelemetry:
-    tracing:
-      export:
-        otlp:
-          enabled: ${OTEL_EXPORTER_ENABLED:true}
+  tracing:
+    export:
+      otlp:
+        enabled: ${OTEL_EXPORTER_ENABLED:true}
   endpoints:
     web:
       exposure:
@@ -85,9 +83,11 @@ management:
       show-details: never
       group:
         liveness:
-          include: livenessState
+          include:
+            - livenessState
         readiness:
-          include: readinessState
+          include:
+            - readinessState
   health:
     livenessstate:
       enabled: true

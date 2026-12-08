@@ -36,24 +36,23 @@ class OAuth2TokenService implements TokenProvider {
         this.managerProvider = managerProvider;
     }
 
+    private static boolean isUsable(OAuth2AccessToken token) {
+        if (token == null) return false;
+        Instant expiresAt = token.getExpiresAt();
+        return expiresAt == null || Instant.now().plus(REFRESH_SKEW).isBefore(expiresAt);
+    }
+
     @Override
     public Optional<String> resolveBearerToken(String registrationId) {
         OAuth2AccessToken cached = this.tokenCache.get(registrationId);
-        if (isUsable(cached)) {
-            return Optional.of(cached.getTokenValue());
-        }
-
+        if (isUsable(cached)) return Optional.of(cached.getTokenValue());
         ReentrantLock lock = this.refreshLocks.computeIfAbsent(registrationId, ignored -> new ReentrantLock());
         lock.lock();
         try {
             OAuth2AccessToken rechecked = this.tokenCache.get(registrationId);
-            if (isUsable(rechecked)) {
-                return Optional.of(rechecked.getTokenValue());
-            }
+            if (isUsable(rechecked)) return Optional.of(rechecked.getTokenValue());
             OAuth2AuthorizedClient client = authorizeFresh(registrationId);
-            if (client == null || client.getAccessToken() == null) {
-                return Optional.empty();
-            }
+            if (client == null) return Optional.empty();
             this.tokenCache.put(registrationId, client.getAccessToken());
             return Optional.of(client.getAccessToken().getTokenValue());
         } catch (Exception ex) {
@@ -70,50 +69,41 @@ class OAuth2TokenService implements TokenProvider {
             OAuth2AccessToken cached = this.tokenCache.get(registrationId);
             if (isUsable(cached)) {
                 return new TokenStatus(
-                        registrationId,
-                        true,
-                        SERVICE_PRINCIPAL,
-                        cached.getScopes(),
-                        cached.getExpiresAt(),
+                        registrationId, true, SERVICE_PRINCIPAL,
+                        cached.getScopes(), cached.getExpiresAt(),
                         "Active cached OAuth2 Bearer token."
                 );
             }
             OAuth2AuthorizedClient client = authorizeFresh(registrationId);
-            if (client == null || client.getAccessToken() == null) {
-                return new TokenStatus(registrationId, false, SERVICE_PRINCIPAL, Set.of(), null,
-                        "No active token returned by authorization server.");
+            if (client == null) {
+                return new TokenStatus(
+                        registrationId, false, SERVICE_PRINCIPAL, Set.of(), null,
+                        "No active token returned by authorization server."
+                );
             }
             OAuth2AccessToken token = client.getAccessToken();
             this.tokenCache.put(registrationId, token);
             return new TokenStatus(
-                    registrationId,
-                    true,
-                    client.getPrincipalName(),
-                    token.getScopes(),
-                    token.getExpiresAt(),
+                    registrationId, true, client.getPrincipalName(),
+                    token.getScopes(), token.getExpiresAt(),
                     "Active OAuth2 Bearer token acquired from auth-server."
             );
         } catch (Exception ex) {
-            return new TokenStatus(registrationId, false, SERVICE_PRINCIPAL, Set.of(), null,
-                    "Token acquisition failed: " + ex.getMessage());
+            return new TokenStatus(
+                    registrationId, false, SERVICE_PRINCIPAL,
+                    Set.of(), null,
+                    "Token acquisition failed: " + ex.getMessage()
+            );
         }
     }
 
     private OAuth2AuthorizedClient authorizeFresh(String registrationId) {
         OAuth2AuthorizedClientManager manager = this.managerProvider.getIfAvailable();
-        if (manager == null) {
-            return null;
-        }
+        if (manager == null) return null;
         OAuth2AuthorizeRequest request = OAuth2AuthorizeRequest
                 .withClientRegistrationId(registrationId)
                 .principal(SERVICE_PRINCIPAL)
                 .build();
         return manager.authorize(request);
-    }
-
-    private static boolean isUsable(OAuth2AccessToken token) {
-        if (token == null) return false;
-        Instant expiresAt = token.getExpiresAt();
-        return expiresAt == null || Instant.now().plus(REFRESH_SKEW).isBefore(expiresAt);
     }
 }

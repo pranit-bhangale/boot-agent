@@ -27,23 +27,24 @@ class TopicScopeGuardrailValidator implements GuardrailValidator {
     TopicScopeGuardrailValidator(GuardrailProperties properties) {
         this.properties = properties;
         GuardrailProperties.Scope scope = properties.scope();
-        this.smalltalk = scope.smalltalkPatterns().stream()
+        this.smalltalk = scope.smalltalkPatterns()
+                .stream()
                 .filter(StringUtils::hasText)
                 .map(p -> Pattern.compile(p, Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE))
                 .toList();
-        this.offTopic = scope.offTopicPatterns().stream()
+        this.offTopic = scope.offTopicPatterns()
+                .stream()
                 .filter(StringUtils::hasText)
                 .map(p -> Pattern.compile(p, Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE))
                 .toList();
-
-        List<String> flattened = scope.allowedTopics().stream()
+        List<String> flattened = scope.allowedTopics()
+                .stream()
                 .filter(StringUtils::hasText)
                 .flatMap(entry -> Arrays.stream(entry.split("[,;]+")))
                 .map(String::trim)
                 .filter(s -> !s.isEmpty())
                 .distinct()
                 .toList();
-
         if (!flattened.isEmpty()) {
             String alternation = flattened.stream()
                     .map(TopicScopeGuardrailValidator::compileTopicRegex)
@@ -65,6 +66,14 @@ class TopicScopeGuardrailValidator implements GuardrailValidator {
         return sb.toString();
     }
 
+    private static int wordCount(String text) {
+        return text.trim().split("\\s+").length;
+    }
+
+    private static GuardrailResult fail(ValidationPhase phase, String rule, String target, String message) {
+        return GuardrailResult.failure(List.of(new GuardrailViolation(phase, rule, target, message)), message);
+    }
+
     @Override
     public boolean supports(ValidationPhase phase) {
         return phase == ValidationPhase.INPUT && this.properties.scope().enabled();
@@ -78,25 +87,13 @@ class TopicScopeGuardrailValidator implements GuardrailValidator {
             if (p.matcher(text).find()) return GuardrailResult.success(text);
         }
         for (Pattern p : this.offTopic) {
-            if (p.matcher(text).find()) {
-                return fail(phase, "OFF_TOPIC", p.pattern(), scope.message());
-            }
+            if (p.matcher(text).find()) return fail(phase, "OFF_TOPIC", p.pattern(), scope.message());
         }
         if (scope.requireTopicKeyword() && wordCount(text) > scope.followUpMaxWords()) {
             boolean onTopic = this.allowedTopicsPattern != null && this.allowedTopicsPattern.matcher(text).find();
-            if (!onTopic) {
-                return fail(phase, "NO_ALLOWED_TOPIC", "allowed-topics", scope.message());
-            }
+            if (!onTopic) return fail(phase, "NO_ALLOWED_TOPIC", "allowed-topics", scope.message());
         }
         return GuardrailResult.success(text);
-    }
-
-    private static int wordCount(String text) {
-        return text.trim().split("\\s+").length;
-    }
-
-    private static GuardrailResult fail(ValidationPhase phase, String rule, String target, String message) {
-        return GuardrailResult.failure(List.of(new GuardrailViolation(phase, rule, target, message)), message);
     }
 
     @Override

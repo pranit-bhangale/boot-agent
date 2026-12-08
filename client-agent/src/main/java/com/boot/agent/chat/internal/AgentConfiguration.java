@@ -3,9 +3,13 @@ package com.boot.agent.chat.internal;
 import com.boot.agent.guardrail.api.StrictGuardrailAdvisor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.ai.chat.client.ChatClient;
-import org.springframework.ai.chat.client.advisor.MessageChatMemoryAdvisor;
-import org.springframework.ai.chat.memory.ChatMemory;
-import org.springframework.ai.chat.memory.MessageWindowChatMemory;
+import org.springframework.ai.chat.client.advisor.api.Advisor;
+import org.springframework.ai.session.DefaultSessionService;
+import org.springframework.ai.session.InMemorySessionRepository;
+import org.springframework.ai.session.SessionService;
+import org.springframework.ai.session.advisor.SessionAdvisors;
+import org.springframework.ai.session.compaction.TurnCountTrigger;
+import org.springframework.ai.session.compaction.WindowCompactionStrategy;
 import org.springframework.ai.tool.ToolCallbackProvider;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Qualifier;
@@ -17,14 +21,12 @@ import org.springframework.context.annotation.Configuration;
 import java.util.List;
 
 /**
- * Configures {@link ChatMemory} and the pre-wired {@link ChatClient} with guardrails,
+ * Configures {@link SessionService} and the pre-wired {@link ChatClient} with guardrails,
  * conversation memory, and dynamically discovered MCP {@link ToolCallbackProvider}s.
  */
 @Slf4j
 @Configuration
-class ChatClientConfig {
-
-    private static final int DEFAULT_MAX_MEMORY_MESSAGES = 20;
+class AgentConfiguration {
 
     private static final String SYSTEM_PROMPT = """
             You are boot-agent, a secure, modular AI assistant operating in a Human-in-the-Loop shell environment.
@@ -37,15 +39,17 @@ class ChatClientConfig {
 
     @Bean
     @ConditionalOnMissingBean
-    ChatMemory chatMemory() {
-        return MessageWindowChatMemory.builder()
-                .maxMessages(DEFAULT_MAX_MEMORY_MESSAGES)
+    SessionService sessionService() {
+        return DefaultSessionService.builder()
+                .sessionRepository(InMemorySessionRepository.builder().build())
                 .build();
     }
 
     @Bean
-    MessageChatMemoryAdvisor memoryAdvisor(ChatMemory chatMemory) {
-        return MessageChatMemoryAdvisor.builder(chatMemory).build();
+    List<Advisor> sessionAdvisors(SessionService sessionService) {
+        return SessionAdvisors.builder(sessionService)
+                .compaction(new TurnCountTrigger(20), WindowCompactionStrategy.builder().lastTurns(10).build())
+                .build();
     }
 
     @Bean
@@ -54,15 +58,17 @@ class ChatClientConfig {
             ChatClient.Builder builder,
             @Qualifier("inputGuardrailAdvisor") StrictGuardrailAdvisor inputGuardrailAdvisor,
             @Qualifier("outputGuardrailAdvisor") StrictGuardrailAdvisor outputGuardrailAdvisor,
-            MessageChatMemoryAdvisor memoryAdvisor,
+            @Qualifier("sessionAdvisors") List<Advisor> sessionAdvisors,
             ObjectProvider<List<ToolCallbackProvider>> toolCallbackProviders
     ) {
         List<ToolCallbackProvider> providers = toolCallbackProviders.getIfAvailable(List::of);
         log.info("[CHAT] Initializing ChatClient with {} ToolCallbackProvider(s)", providers.size());
         return builder
                 .defaultSystem(SYSTEM_PROMPT)
-                .defaultToolCallbacks(providers.toArray(ToolCallbackProvider[]::new))
-                .defaultAdvisors(inputGuardrailAdvisor, memoryAdvisor, outputGuardrailAdvisor)
+                .defaultTools((Object) providers.toArray(ToolCallbackProvider[]::new))
+                .defaultAdvisors(inputGuardrailAdvisor)
+                .defaultAdvisors(sessionAdvisors)
+                .defaultAdvisors(outputGuardrailAdvisor)
                 .build();
     }
 }

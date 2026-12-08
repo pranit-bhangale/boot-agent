@@ -15,9 +15,7 @@ public record GuardrailBlockedEvent(
         Instant timestamp
 ) {
     public GuardrailBlockedEvent {
-        if (timestamp == null) {
-            timestamp = Instant.now();
-        }
+        if (timestamp == null) timestamp = Instant.now();
     }
 
     public static GuardrailBlockedEvent of(ValidationPhase phase, String ruleName, String targetDetail) {

@@ -39,18 +39,18 @@ class ConsoleApprovalPrompter implements ApprovalPrompter {
     private ApprovalDecision promptBlocking(ToolCallApprovalRequest request) {
         this.terminalLock.lock();
         try {
-            System.out.println();
-            System.out.println("+------------------------------------------------------------------+");
-            System.out.println("| HUMAN APPROVAL REQUIRED BEFORE TOOL EXECUTION                    |");
-            System.out.println("+------------------------------------------------------------------+");
-            System.out.println("  Source   : " + request.source());
-            System.out.println("  Tool     : " + request.toolName());
-            System.out.println("  Call ID  : " + request.toolCallId());
-            System.out.println("  Risk     : " + request.riskTier());
-            System.out.println("  Args     : " + AgentJsonSupport.toPrettyJson(request.argumentsJson()));
-            System.out.println("--------------------------------------------------------------------");
+            IO.println();
+            IO.println("+------------------------------------------------------------------+");
+            IO.println("| HUMAN APPROVAL REQUIRED BEFORE TOOL EXECUTION                    |");
+            IO.println("+------------------------------------------------------------------+");
+            IO.println("  Source   : " + request.source());
+            IO.println("  Tool     : " + request.toolName());
+            IO.println("  Call ID  : " + request.toolCallId());
+            IO.println("  Risk     : " + request.riskTier());
+            IO.println("  Args     : " + AgentJsonSupport.toPrettyJson(request.argumentsJson()));
+            IO.println("--------------------------------------------------------------------");
 
-            String choice = readLine("Approve tool execution? [y]es / [n]o / [a]lways (session) / [q]uit turn: ");
+            String choice = readLine();
             if (choice == null) {
                 return ApprovalDecision.deny("No interactive console input available (fail-closed).");
             }
@@ -65,17 +65,17 @@ class ConsoleApprovalPrompter implements ApprovalPrompter {
         }
     }
 
-    private String readLine(String prompt) {
+    private String readLine() {
         InputReader reader = this.inputReaderProvider.getIfAvailable();
         if (reader != null) {
             try {
-                return reader.readInput(prompt);
+                return reader.readInput("Approve tool execution? [y]es / [n]o / [a]lways (session) / [q]uit turn: ");
             } catch (Exception ignored) {
                 // Fall back to standard stdin if InputReader is unavailable (e.g. non-interactive IDE pipe)
             }
         }
         try {
-            System.out.print(prompt);
+            System.out.print("Approve tool execution? [y]es / [n]o / [a]lways (session) / [q]uit turn: ");
             System.out.flush();
             BufferedReader br = new BufferedReader(new InputStreamReader(System.in));
             return br.readLine();

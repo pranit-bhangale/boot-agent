@@ -24,7 +24,8 @@ class KeywordGuardrailValidator implements GuardrailValidator {
 
     KeywordGuardrailValidator(GuardrailProperties properties) {
         this.properties = properties;
-        this.blockedPatterns = properties.blockedWords().stream()
+        this.blockedPatterns = properties.blockedWords()
+                .stream()
                 .filter(StringUtils::hasText)
                 .map(KeywordGuardrailValidator::compilePattern)
                 .filter(Objects::nonNull)
@@ -34,7 +35,6 @@ class KeywordGuardrailValidator implements GuardrailValidator {
     private static Pattern compilePattern(String rawWord) {
         String trimmed = rawWord.trim();
         if (trimmed.isEmpty()) return null;
-
         String[] tokens = trimmed.split("\\s+");
         StringBuilder sb = new StringBuilder();
         char first = tokens[0].charAt(0);
@@ -60,22 +60,16 @@ class KeywordGuardrailValidator implements GuardrailValidator {
 
     @Override
     public GuardrailResult validate(String text, ValidationPhase phase) {
-        if (!StringUtils.hasText(text) || this.blockedPatterns.isEmpty()) {
-            return GuardrailResult.success(text);
-        }
+        if (!StringUtils.hasText(text) || this.blockedPatterns.isEmpty()) return GuardrailResult.success(text);
         List<GuardrailViolation> violations = new ArrayList<>();
         String fallback = this.properties.violationMessage(phase);
         for (Pattern pattern : this.blockedPatterns) {
             if (pattern.matcher(text).find()) {
                 violations.add(new GuardrailViolation(phase, "KEYWORD_BLOCKED", pattern.pattern(), fallback));
-                if (this.properties.strictMode()) {
-                    return GuardrailResult.failure(violations, fallback);
-                }
+                if (this.properties.strictMode()) return GuardrailResult.failure(violations, fallback);
             }
         }
-        return violations.isEmpty()
-                ? GuardrailResult.success(text)
-                : GuardrailResult.failure(violations, fallback);
+        return violations.isEmpty() ? GuardrailResult.success(text) : GuardrailResult.failure(violations, fallback);
     }
 
     @Override

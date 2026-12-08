@@ -20,9 +20,7 @@ public record AgentTurnResult(
 ) {
     public AgentTurnResult {
         toolExecutions = toolExecutions != null ? List.copyOf(toolExecutions) : List.of();
-        if (timestamp == null) {
-            timestamp = Instant.now();
-        }
+        if (timestamp == null) timestamp = Instant.now();
     }
 
     @Builder
