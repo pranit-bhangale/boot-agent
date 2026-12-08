@@ -34,15 +34,29 @@ class McpProblemDetailHandler {
             case TIMEOUT -> HttpStatus.GATEWAY_TIMEOUT;
             case UPSTREAM_ERROR -> HttpStatus.BAD_GATEWAY;
         };
-        ProblemDetail pd = ProblemDetail.forStatusAndDetail(status, ex.getMessage());
+        log.warn("[SECURITY] [CONNECTOR-ERROR] code={}, connector={}, reason={}",
+                ex.getErrorCode(), ex.getConnectorId(), ex.getMessage());
+        String safeDetail = ex.getErrorCode() == ConnectorException.ErrorCode.VALIDATION_FAILED
+                ? "Connector request validation failed."
+                : "Connector request could not be completed.";
+        ProblemDetail pd = ProblemDetail.forStatusAndDetail(status, safeDetail);
         pd.setTitle(ex.getErrorCode().name());
         return pd;
     }
 
     @ExceptionHandler(IllegalArgumentException.class)
     ProblemDetail handleBadRequest(IllegalArgumentException ex) {
-        ProblemDetail pd = ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST, ex.getMessage());
+        log.warn("[SECURITY] [BAD-REQUEST] {}", ex.getMessage());
+        ProblemDetail pd = ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST, "Invalid request parameters.");
         pd.setTitle("Invalid Request");
+        return pd;
+    }
+
+    @ExceptionHandler(Exception.class)
+    ProblemDetail handleUnexpected(Exception ex) {
+        log.error("[SECURITY] [UNEXPECTED-ERROR] type={}", ex.getClass().getSimpleName(), ex);
+        ProblemDetail pd = ProblemDetail.forStatusAndDetail(HttpStatus.INTERNAL_SERVER_ERROR, "Internal server error.");
+        pd.setTitle("Internal Error");
         return pd;
     }
 }

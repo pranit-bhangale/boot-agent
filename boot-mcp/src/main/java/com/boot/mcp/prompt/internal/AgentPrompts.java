@@ -79,10 +79,7 @@ class AgentPrompts {
                 """.formatted(goal, caller.subject(), available);
 
         this.events.publishEvent(PromptRenderEvent.of("connector-workflow", caller.subject()));
-        return new GetPromptResult(
-                "Structured connector workflow prompt",
-                List.of(new PromptMessage(Role.USER, new TextContent(text)))
-        );
+        return buildPromptResult("Structured connector workflow prompt", text);
     }
 
     @PreAuthorize("hasAuthority('" + McpScopes.PROMPTS_READ + "')")
@@ -105,9 +102,13 @@ class AgentPrompts {
                 + "' and summarize JVM, memory, and virtual-thread health concisely.";
 
         this.events.publishEvent(PromptRenderEvent.of("diagnostics-brief", caller.subject()));
-        return new GetPromptResult(
-                "System diagnostics analysis brief",
-                List.of(new PromptMessage(Role.USER, new TextContent(text)))
-        );
+        return buildPromptResult("System diagnostics analysis brief", text);
+    }
+
+    private static GetPromptResult buildPromptResult(String description, String text) {
+        PromptMessage message = PromptMessage.builder(Role.USER, TextContent.builder(text).build()).build();
+        return GetPromptResult.builder(List.of(message))
+                .description(description)
+                .build();
     }
 }

@@ -67,9 +67,7 @@ class ConnectorResources {
         this.events.publishEvent(ResourceAccessEvent.of(
                 "boot://catalog/connectors", caller.subject(), envelope.status().name(), durationMs
         ));
-        return new ReadResourceResult(List.of(
-                new TextResourceContents("boot://catalog/connectors", "application/json", JsonSupport.toJson(envelope))
-        ));
+        return jsonResourceResult("boot://catalog/connectors", envelope);
     }
 
     @PreAuthorize("hasAuthority('" + McpScopes.RESOURCES_READ + "')")
@@ -100,8 +98,13 @@ class ConnectorResources {
         );
         long durationMs = System.currentTimeMillis() - start;
         this.events.publishEvent(ResourceAccessEvent.of(uri, caller.subject(), "SUCCESS", durationMs));
-        return new ReadResourceResult(List.of(
-                new TextResourceContents(uri, "application/json", JsonSupport.toJson(envelope))
-        ));
+        return jsonResourceResult(uri, envelope);
+    }
+
+    private static ReadResourceResult jsonResourceResult(String uri, McpEnvelope<?> envelope) {
+        TextResourceContents contents = TextResourceContents.builder(uri, JsonSupport.toJson(envelope))
+                .mimeType("application/json")
+                .build();
+        return ReadResourceResult.builder(List.of(contents)).build();
     }
 }

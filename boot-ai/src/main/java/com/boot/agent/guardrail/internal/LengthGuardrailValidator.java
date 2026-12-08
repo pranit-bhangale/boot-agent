@@ -23,12 +23,19 @@ class LengthGuardrailValidator implements GuardrailValidator {
 
     @Override
     public boolean supports(ValidationPhase phase) {
-        return phase == ValidationPhase.INPUT || phase == ValidationPhase.TOOL_CALL;
+        return phase == ValidationPhase.INPUT
+                || phase == ValidationPhase.TOOL_CALL
+                || phase == ValidationPhase.TOOL_RESULT;
     }
 
     @Override
     public GuardrailResult validate(String text, ValidationPhase phase) {
-        int limit = phase == ValidationPhase.INPUT ? this.properties.maxInputLength() : this.properties.maxToolArgLength();
+        int limit = switch (phase) {
+            case INPUT -> this.properties.maxInputLength();
+            case TOOL_CALL -> this.properties.maxToolArgLength();
+            case TOOL_RESULT -> this.properties.maxToolResultLength();
+            case OUTPUT -> Integer.MAX_VALUE;
+        };
         if (text == null || text.length() <= limit) return GuardrailResult.success(text);
         String msg = this.properties.violationMessage(phase);
         return GuardrailResult.failure(

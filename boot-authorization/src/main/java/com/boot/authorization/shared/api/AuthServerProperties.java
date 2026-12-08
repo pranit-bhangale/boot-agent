@@ -33,7 +33,8 @@ public record AuthServerProperties(
             @DefaultValue("") String publicKeyPath,
             @DefaultValue("") String privateKeyPath,
             @DefaultValue("") String publicKeyPem,
-            @DefaultValue("") String privateKeyPem
+            @DefaultValue("") String privateKeyPem,
+            @DefaultValue("true") boolean allowEphemeral
     ) {
 
         private static boolean hasText(String value) {
@@ -52,10 +53,12 @@ public record AuthServerProperties(
     public record ClientSpec(
             @NotBlank String clientSecret,
             @DefaultValue("default") String tenantId,
+            List<String> audiences,
             List<String> scopes,
             List<String> roles
     ) {
         public ClientSpec {
+            audiences = audiences != null ? List.copyOf(audiences) : List.of();
             scopes = scopes != null ? List.copyOf(scopes) : List.of();
             roles = roles != null ? List.copyOf(roles) : List.of();
         }

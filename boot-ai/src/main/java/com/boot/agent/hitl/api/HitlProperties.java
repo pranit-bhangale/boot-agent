@@ -15,8 +15,9 @@ import java.util.List;
 @ConfigurationProperties(prefix = "boot.agent.hitl")
 public record HitlProperties(
         @NotNull @DefaultValue("STRICT") ApprovalMode mode,
-        @DefaultValue("60s") Duration approvalTimeout,
-        List<String> exemptInternalTools,
+        @NotNull @DefaultValue("60s") Duration approvalTimeout,
+        @DefaultValue("false") boolean webApprovalEnabled,
+        @DefaultValue("toolSearchTool") List<String> exemptInternalTools,
         List<String> autoApprovedReadOnlyTools
 ) {
     public enum ApprovalMode {
@@ -25,15 +26,7 @@ public record HitlProperties(
     }
 
     public HitlProperties {
-        if (mode == null) mode = ApprovalMode.STRICT;
-        if (approvalTimeout == null || approvalTimeout.isNegative() || approvalTimeout.isZero()) {
-            approvalTimeout = Duration.ofSeconds(60);
-        }
-        exemptInternalTools = exemptInternalTools != null
-                ? List.copyOf(exemptInternalTools)
-                : List.of("toolSearchTool");
-        autoApprovedReadOnlyTools = autoApprovedReadOnlyTools != null
-                ? List.copyOf(autoApprovedReadOnlyTools)
-                : List.of();
+        exemptInternalTools = exemptInternalTools != null ? List.copyOf(exemptInternalTools) : List.of();
+        autoApprovedReadOnlyTools = autoApprovedReadOnlyTools != null ? List.copyOf(autoApprovedReadOnlyTools) : List.of();
     }
 }

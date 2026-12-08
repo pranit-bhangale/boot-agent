@@ -56,7 +56,6 @@ class ToolApprovalCoordinator {
                     key, call.name(), false, false, "No ApprovalPrompter registered (fail-closed)"));
             return ToolCallDecision.deny(key, "Tool execution denied: no interactive human approval handler active.");
         }
-
         ToolCallApprovalRequest req = ToolCallApprovalRequest.builder()
                 .toolCallId(key)
                 .toolName(call.name())
@@ -64,20 +63,12 @@ class ToolApprovalCoordinator {
                 .riskTier(readOnlyHint ? "READ_ONLY" : "EXECUTION")
                 .source(call.name().startsWith("boot_mcp") ? "boot-mcp" : "mcp-or-local")
                 .build();
-
         ApprovalDecision decision = awaitHumanDecision(prompter, req);
         this.events.publishEvent(ToolApprovalAuditEvent.of(
                 key, call.name(), decision.approved(), decision.allowForSession(), decision.reason()));
-
-        if (decision.abortTurn()) {
-            throw new HumanApprovalAbortException(decision.reason());
-        }
-        if (!decision.approved()) {
-            return ToolCallDecision.deny(key, decision.reason());
-        }
-        if (decision.allowForSession()) {
-            this.approvalPolicy.allowForSession(call.name());
-        }
+        if (decision.abortTurn()) throw new HumanApprovalAbortException(decision.reason());
+        if (!decision.approved()) return ToolCallDecision.deny(key, decision.reason());
+        if (decision.allowForSession()) this.approvalPolicy.allowForSession(call.name());
         return ToolCallDecision.allow(key);
     }
 

@@ -19,7 +19,7 @@ spring:
     virtual:
       enabled: true
   main:
-    banner-mode: "off"
+    banner-mode: console
   jackson:
     default-property-inclusion: non_null
   web:

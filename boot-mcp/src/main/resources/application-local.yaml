@@ -6,8 +6,10 @@ boot:
     connectors:
       default-timeout: 15s
       cache-ttl: 60s
+      cache-max-entries: 500
       rate-limit-max-requests: 60
       rate-limit-window: 60s
+      rate-limit-max-buckets: 5000
     security:
       expected-audience: ${MCP_EXPECTED_AUDIENCE:boot-mcp}
       issuer-uri: ${OAUTH2_ISSUER_URI:http://localhost:9000}

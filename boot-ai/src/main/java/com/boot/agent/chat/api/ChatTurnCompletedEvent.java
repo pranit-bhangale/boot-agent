@@ -16,9 +16,7 @@ public record ChatTurnCompletedEvent(
         Instant timestamp
 ) {
     public ChatTurnCompletedEvent {
-        if (timestamp == null) {
-            timestamp = Instant.now();
-        }
+        if (timestamp == null) timestamp = Instant.now();
     }
 
     public static ChatTurnCompletedEvent of(

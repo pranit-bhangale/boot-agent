@@ -18,32 +18,26 @@ public record GuardrailProperties(
         @DefaultValue("true") boolean strictMode,
         @Min(1) @DefaultValue("2000") int maxInputLength,
         @Min(1) @DefaultValue("4000") int maxToolArgLength,
+        @Min(1) @DefaultValue("32000") int maxToolResultLength,
         @Min(1) @DefaultValue("250") long regexTimeoutMillis,
         List<String> blockedWords,
+        List<String> allowedTools,
         List<String> inputPatterns,
         List<String> toolArgPatterns,
         List<String> toolResultPatterns,
         List<String> outputPatterns,
-        String inputViolationMessage,
-        String toolViolationMessage,
-        String outputViolationMessage,
+        @DefaultValue("Input security validation failed: Request violates safety policies.") String inputViolationMessage,
+        @DefaultValue("Tool security validation failed: Tool arguments or payload violated safety policies.") String toolViolationMessage,
+        @DefaultValue("Output security validation failed: Response withheld due to safety policies.") String outputViolationMessage,
         Scope scope
 ) {
     public GuardrailProperties {
         blockedWords = blockedWords != null ? List.copyOf(blockedWords) : List.of();
+        allowedTools = allowedTools != null ? List.copyOf(allowedTools) : List.of();
         inputPatterns = inputPatterns != null ? List.copyOf(inputPatterns) : List.of();
         toolArgPatterns = toolArgPatterns != null ? List.copyOf(toolArgPatterns) : List.of();
         toolResultPatterns = toolResultPatterns != null ? List.copyOf(toolResultPatterns) : List.of();
         outputPatterns = outputPatterns != null ? List.copyOf(outputPatterns) : List.of();
-        if (inputViolationMessage == null || inputViolationMessage.isBlank()) {
-            inputViolationMessage = "Input security validation failed: Request violates safety policies.";
-        }
-        if (toolViolationMessage == null || toolViolationMessage.isBlank()) {
-            toolViolationMessage = "Tool security validation failed: Tool arguments or payload violated safety policies.";
-        }
-        if (outputViolationMessage == null || outputViolationMessage.isBlank()) {
-            outputViolationMessage = "Output security validation failed: Response withheld due to safety policies.";
-        }
         if (scope == null) scope = Scope.disabled();
     }
 
@@ -56,26 +50,22 @@ public record GuardrailProperties(
     }
 
     public record Scope(
-            boolean enabled,
-            boolean requireTopicKeyword,
-            int followUpMaxWords,
+            @DefaultValue("false") boolean enabled,
+            @DefaultValue("false") boolean requireTopicKeyword,
+            @Min(1) @DefaultValue("6") int followUpMaxWords,
             List<String> allowedTopics,
             List<String> smalltalkPatterns,
             List<String> offTopicPatterns,
-            String message
+            @DefaultValue("Request is outside the configured agent scope.") String message
     ) {
         public Scope {
-            if (followUpMaxWords <= 0) followUpMaxWords = 6;
             allowedTopics = allowedTopics != null ? List.copyOf(allowedTopics) : List.of();
             smalltalkPatterns = smalltalkPatterns != null ? List.copyOf(smalltalkPatterns) : List.of();
             offTopicPatterns = offTopicPatterns != null ? List.copyOf(offTopicPatterns) : List.of();
-            if (message == null || message.isBlank()) {
-                message = "Request is outside the configured agent scope.";
-            }
         }
 
         public static Scope disabled() {
-            return new Scope(false, false, 6, List.of(), List.of(), List.of(), null);
+            return new Scope(false, false, 6, List.of(), List.of(), List.of(), "Request is outside the configured agent scope.");
         }
     }
 }

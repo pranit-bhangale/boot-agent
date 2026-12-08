@@ -82,4 +82,25 @@ class AuthServerIntegrationTests {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.issuer").value("http://localhost:9000"));
     }
+
+    @Test
+    void issuesAudienceScopedJwtForBootAnalyticsClient() throws Exception {
+        String analyticsAuth = "Basic " + Base64.getEncoder()
+                .encodeToString("analytics-reader:analytics-local-secret".getBytes(StandardCharsets.UTF_8));
+
+        MvcResult result = mockMvc.perform(post("/oauth2/token")
+                        .header(HttpHeaders.AUTHORIZATION, analyticsAuth)
+                        .contentType("application/x-www-form-urlencoded")
+                        .param("grant_type", "client_credentials")
+                        .param("scope", "analytics:read"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.access_token").isNotEmpty())
+                .andReturn();
+
+        JsonNode json = JsonMapper.shared().readTree(result.getResponse().getContentAsString());
+        Jwt jwt = jwtDecoder.decode(json.get("access_token").asText());
+        assertThat(jwt.getAudience()).containsExactly("boot-analytics");
+        assertThat(jwt.getClaimAsStringList("scope")).containsExactly("analytics:read");
+        assertThat(jwt.getClaimAsStringList("roles")).contains("ANALYTICS_READER");
+    }
 }

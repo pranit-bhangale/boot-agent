@@ -11,18 +11,29 @@ boot:
       key-id: ${AUTH_JWK_KEY_ID:boot-auth-rsa-prod}
       public-key-path: ${AUTH_JWK_PUBLIC_KEY_PATH}
       private-key-path: ${AUTH_JWK_PRIVATE_KEY_PATH}
+      allow-ephemeral: false
     clients:
       client-agent:
         client-secret: ${MCP_CLIENT_SECRET}
         tenant-id: ${MCP_TENANT_ID:default}
+        audiences:
+          - boot-mcp
         scopes:
           - mcp:tools:read
           - mcp:tools:execute
-          - mcp:tools:write
           - mcp:resources:read
           - mcp:prompts:read
         roles:
           - AGENT_CLIENT
+      analytics-reader:
+        client-secret: ${ANALYTICS_CLIENT_SECRET}
+        tenant-id: ${MCP_TENANT_ID:default}
+        audiences:
+          - boot-analytics
+        scopes:
+          - analytics:read
+        roles:
+          - ANALYTICS_READER
 
 springdoc:
   api-docs:

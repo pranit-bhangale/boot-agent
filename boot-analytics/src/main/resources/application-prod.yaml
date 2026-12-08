@@ -1,0 +1,72 @@
+server:
+  port: ${SERVER_PORT:8082}
+
+spring:
+  datasource:
+    url: ${CLICKHOUSE_JDBC_URL}
+    username: ${CLICKHOUSE_USER}
+    password: ${CLICKHOUSE_PASSWORD}
+    driver-class-name: com.clickhouse.jdbc.ClickHouseDriver
+    hikari:
+      maximum-pool-size: 20
+      minimum-idle: 4
+      connection-timeout: 5000
+  kafka:
+    bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS}
+    consumer:
+      group-id: ${ANALYTICS_KAFKA_GROUP:boot-analytics-group}
+      auto-offset-reset: earliest
+      key-deserializer: org.apache.kafka.common.serialization.StringDeserializer
+      value-deserializer: org.apache.kafka.common.serialization.StringDeserializer
+
+boot:
+  analytics:
+    kafka:
+      topic: ${KAFKA_TRACE_TOPIC:boot.agent.conversation.traces}
+      enabled: ${ANALYTICS_KAFKA_ENABLED:true}
+    clickhouse:
+      database: ${CLICKHOUSE_DB:boot_analytics}
+      auto-init-schema: ${CLICKHOUSE_AUTO_INIT_SCHEMA:false}
+    security:
+      expected-audience: ${ANALYTICS_EXPECTED_AUDIENCE:boot-analytics}
+      issuer-uri: ${OAUTH2_ISSUER_URI}
+      jwk-set-uri: ${OAUTH2_JWK_SET_URI}
+      public-key-path: ${OAUTH2_PUBLIC_KEY_PATH:}
+
+logging:
+  file:
+    name: ${LOG_PATH:logs/boot-analytics.log}
+  level:
+    root: ${LOG_LEVEL_ROOT:INFO}
+    com.boot.analytics: ${LOG_LEVEL:INFO}
+
+management:
+  otlp:
+    metrics:
+      export:
+        enabled: ${OTEL_EXPORTER_ENABLED:true}
+  tracing:
+    export:
+      otlp:
+        enabled: ${OTEL_EXPORTER_ENABLED:true}
+  endpoints:
+    web:
+      exposure:
+        include: health,info,metrics
+  endpoint:
+    health:
+      probes:
+        enabled: true
+      show-details: never
+      group:
+        liveness:
+          include:
+            - livenessState
+        readiness:
+          include:
+            - readinessState
+  health:
+    livenessstate:
+      enabled: true
+    readinessstate:
+      enabled: true

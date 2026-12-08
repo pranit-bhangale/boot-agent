@@ -3,52 +3,101 @@ package com.boot.mcp.connector.internal;
 import com.boot.mcp.connector.api.ConnectorProperties;
 import org.springframework.stereotype.Component;
 
-import java.time.Instant;
-import java.util.Deque;
-import java.util.concurrent.ConcurrentHashMap;
-import java.util.concurrent.ConcurrentLinkedDeque;
-import java.util.concurrent.locks.ReentrantLock;
+import java.util.Arrays;
+import java.util.Collections;
+import java.util.LinkedHashMap;
+import java.util.Map;
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicReference;
 
 /**
- * Virtual-thread-friendly sliding window rate limiter keyed by caller + connector.
- * Uses {@link ReentrantLock} per bucket instead of {@code synchronized} to avoid carrier pinning.
+ * Lock-free, virtual-thread-safe sliding window rate limiter keyed by caller + connector.
+ * Uses {@link AtomicReference} CAS state transitions with bounded bucket eviction.
  */
 @Component
 class SlidingWindowRateLimiter {
 
     private final ConnectorProperties properties;
-    private final ConcurrentHashMap<String, Bucket> buckets = new ConcurrentHashMap<>();
+    private final AtomicReference<Map<String, AtomicReference<WindowState>>> buckets =
+            new AtomicReference<>(Map.of());
 
     SlidingWindowRateLimiter(ConnectorProperties properties) {
         this.properties = properties;
     }
 
     boolean tryAcquire(String key) {
-        Bucket bucket = this.buckets.computeIfAbsent(key, ignored -> new Bucket());
-        return bucket.tryAcquire(
-                this.properties.rateLimitMaxRequests(),
-                this.properties.rateLimitWindow().toMillis()
-        );
+        long now = System.currentTimeMillis();
+        long windowMs = Math.max(1L, this.properties.rateLimitWindow().toMillis());
+        int maxRequests = Math.max(1, this.properties.rateLimitMaxRequests());
+
+        AtomicReference<WindowState> bucketRef = resolveBucket(key, now, windowMs);
+        AtomicBoolean allowed = new AtomicBoolean(false);
+        bucketRef.updateAndGet(current -> {
+            WindowState pruned = current.prune(now - windowMs);
+            if (pruned.timestamps().length >= maxRequests) {
+                allowed.set(false);
+                return pruned;
+            }
+            allowed.set(true);
+            return pruned.append(now);
+        });
+        return allowed.get();
     }
 
-    private static final class Bucket {
-        private final ReentrantLock lock = new ReentrantLock();
-        private final Deque<Long> timestamps = new ConcurrentLinkedDeque<>();
-
-        boolean tryAcquire(int maxRequests, long windowMs) {
-            long now = Instant.now().toEpochMilli();
-            long cutoff = now - windowMs;
-            this.lock.lock();
-            try {
-                while (!this.timestamps.isEmpty() && this.timestamps.peekFirst() < cutoff) {
-                    this.timestamps.pollFirst();
-                }
-                if (this.timestamps.size() >= maxRequests) return false;
-                this.timestamps.addLast(now);
-                return true;
-            } finally {
-                this.lock.unlock();
+    private AtomicReference<WindowState> resolveBucket(String key, long now, long windowMs) {
+        AtomicReference<WindowState> existing = this.buckets.get().get(key);
+        if (existing != null) {
+            return existing;
+        }
+        int maxBuckets = Math.max(1, this.properties.rateLimitMaxBuckets());
+        long cutoff = now - windowMs;
+        Map<String, AtomicReference<WindowState>> updated = this.buckets.updateAndGet(current -> {
+            if (current.containsKey(key)) {
+                return current;
             }
+            LinkedHashMap<String, AtomicReference<WindowState>> next = new LinkedHashMap<>(current.size() + 1);
+            for (Map.Entry<String, AtomicReference<WindowState>> entry : current.entrySet()) {
+                if (!entry.getValue().get().isExpired(cutoff)) {
+                    next.put(entry.getKey(), entry.getValue());
+                }
+            }
+            while (next.size() >= maxBuckets) {
+                var it = next.entrySet().iterator();
+                if (it.hasNext()) {
+                    it.next();
+                    it.remove();
+                } else {
+                    break;
+                }
+            }
+            next.put(key, new AtomicReference<>(WindowState.EMPTY));
+            return Collections.unmodifiableMap(next);
+        });
+        return updated.get(key);
+    }
+
+    private record WindowState(long[] timestamps) {
+        static final WindowState EMPTY = new WindowState(new long[0]);
+
+        WindowState prune(long cutoff) {
+            int start = 0;
+            while (start < this.timestamps.length && this.timestamps[start] < cutoff) {
+                start++;
+            }
+            if (start == 0) {
+                return this;
+            }
+            return new WindowState(Arrays.copyOfRange(this.timestamps, start, this.timestamps.length));
+        }
+
+        WindowState append(long timestamp) {
+            long[] next = Arrays.copyOf(this.timestamps, this.timestamps.length + 1);
+            next[this.timestamps.length] = timestamp;
+            return new WindowState(next);
+        }
+
+        boolean isExpired(long cutoff) {
+            return this.timestamps.length == 0 || this.timestamps[this.timestamps.length - 1] < cutoff;
         }
     }
 }

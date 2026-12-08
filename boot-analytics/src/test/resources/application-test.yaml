@@ -1,0 +1,22 @@
+spring:
+  datasource:
+    url: jdbc:ch://localhost:8123/boot_analytics
+    driver-class-name: com.clickhouse.jdbc.ClickHouseDriver
+    username: analytics
+    password: analytics-local-pass
+    hikari:
+      initialization-fail-timeout: -1
+  kafka:
+    bootstrap-servers: ${spring.embedded.kafka.brokers:localhost:9092}
+    consumer:
+      group-id: boot-analytics-test
+      auto-offset-reset: earliest
+      key-deserializer: org.apache.kafka.common.serialization.StringDeserializer
+      value-deserializer: org.apache.kafka.common.serialization.StringDeserializer
+
+boot:
+  analytics:
+    kafka:
+      enabled: false
+    clickhouse:
+      auto-init-schema: false

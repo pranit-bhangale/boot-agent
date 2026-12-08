@@ -9,6 +9,8 @@ import reactor.core.publisher.Flux;
  */
 public interface AgentChatService {
 
+    String createConversation();
+
     AgentTurnResult ask(String prompt, String conversationId);
 
     Flux<ServerSentEvent<String>> askStream(String prompt, String conversationId);

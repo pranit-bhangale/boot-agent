@@ -6,6 +6,8 @@ spring:
     user:
       name: ${AGENT_API_USER}
       password: ${AGENT_API_PASSWORD}
+      roles:
+        - ADMIN
     oauth2:
       client:
         registration:
@@ -18,12 +20,18 @@ spring:
             scope:
               - mcp:tools:read
               - mcp:tools:execute
-              - mcp:tools:write
               - mcp:resources:read
               - mcp:prompts:read
         provider:
           auth-server:
             token-uri: ${OAUTH2_TOKEN_URI}
+  kafka:
+    bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS}
+    producer:
+      key-serializer: org.apache.kafka.common.serialization.StringSerializer
+      value-serializer: org.apache.kafka.common.serialization.StringSerializer
+      acks: all
+      retries: 3
   ai:
     openai:
       api-key: ${CHAT_KEY}
@@ -35,7 +43,7 @@ spring:
     mcp:
       client:
         enabled: ${MCP_CLIENT_ENABLED:true}
-        name: client-agent
+        name: boot-ai
         version: 1.0.0
         type: SYNC
         initialized: ${MCP_INITIALIZE_ON_STARTUP:true}
@@ -56,9 +64,7 @@ springdoc:
 
 logging:
   file:
-    name: ${LOG_PATH:logs/client-agent.log}
-  threshold:
-    console: ${CONSOLE_LOG_THRESHOLD:WARN}
+    name: ${LOG_PATH:logs/boot-ai.log}
   level:
     root: ${LOG_LEVEL_ROOT:INFO}
     com.boot.agent: ${LOG_LEVEL:INFO}

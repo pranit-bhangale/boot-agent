@@ -4,10 +4,12 @@ import com.boot.agent.chat.api.AgentChatService;
 import com.boot.agent.chat.api.ChatTurnCompletedEvent;
 import com.boot.agent.guardrail.api.GuardrailService;
 import com.boot.agent.guardrail.api.GuardrailViolationException;
+import com.boot.agent.hitl.api.HitlConversationContext;
 import com.boot.agent.hitl.api.HumanApprovalAbortException;
 import com.boot.agent.shared.api.AgentJsonSupport;
 import com.boot.agent.shared.api.AgentTurnResult;
 import com.boot.agent.shared.api.AgentTurnResult.ToolExecutionSummary;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.ai.chat.client.ChatClient;
 import org.springframework.ai.session.SessionService;
 import org.springframework.ai.session.advisor.SessionAdvisors;
@@ -20,33 +22,34 @@ import reactor.core.publisher.Sinks;
 
 import java.util.List;
 import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 /**
- * Default {@link AgentChatService} coordinating guardrails, memory, tool-call observation,
- * and HITL execution.
+ * Default {@link AgentChatService} coordinating guardrails, bounded sessions, tool-call observation,
+ * and fail-closed tool execution.
  */
+@Slf4j
 @Service
 class DefaultAgentChatService implements AgentChatService {
 
     private final ObjectProvider<ChatClient> chatClientProvider;
     private final SessionService sessionService;
+    private final ChatSessionManager sessionManager;
     private final GuardrailService guardrailService;
     private final ApplicationEventPublisher events;
 
     DefaultAgentChatService(
             ObjectProvider<ChatClient> chatClientProvider,
             SessionService sessionService,
+            ChatSessionManager sessionManager,
             GuardrailService guardrailService,
             ApplicationEventPublisher events
     ) {
         this.chatClientProvider = chatClientProvider;
         this.sessionService = sessionService;
+        this.sessionManager = sessionManager;
         this.guardrailService = guardrailService;
         this.events = events;
-    }
-
-    private static String normalizeConvId(String conversationId) {
-        return (conversationId != null && !conversationId.isBlank()) ? conversationId.trim() : "default";
     }
 
     private static ServerSentEvent<String> sse(String event, String data) {
@@ -54,9 +57,14 @@ class DefaultAgentChatService implements AgentChatService {
     }
 
     @Override
+    public String createConversation() {
+        return this.sessionManager.issueNew();
+    }
+
+    @Override
     public AgentTurnResult ask(String prompt, String conversationId) {
         long start = System.currentTimeMillis();
-        String convId = normalizeConvId(conversationId);
+        String convId = this.sessionManager.resolveOrIssue(conversationId);
         try {
             this.guardrailService.validateInput(prompt);
         } catch (GuardrailViolationException ex) {
@@ -73,9 +81,10 @@ class DefaultAgentChatService implements AgentChatService {
         ChatClient chatClient = this.chatClientProvider.getIfAvailable();
         if (chatClient == null) {
             long duration = System.currentTimeMillis() - start;
+            this.events.publishEvent(ChatTurnCompletedEvent.of(convId, false, false, duration));
             return AgentTurnResult.builder()
                     .conversationId(convId)
-                    .content("ChatClient is not configured. Set CHAT_KEY / spring.ai.openai.api-key to enable LLM calls.")
+                    .content("Chat service is not configured. Set CHAT_KEY to enable LLM calls.")
                     .durationMs(duration)
                     .build();
         }
@@ -91,6 +100,7 @@ class DefaultAgentChatService implements AgentChatService {
                         .build());
             }
         });
+        HitlConversationContext.set(convId);
         try {
             String answer = chatClient.prompt()
                     .advisors(observer)
@@ -112,7 +122,7 @@ class DefaultAgentChatService implements AgentChatService {
             this.events.publishEvent(ChatTurnCompletedEvent.of(convId, false, true, duration));
             return AgentTurnResult.builder()
                     .conversationId(convId)
-                    .content("Turn aborted: " + ex.getMessage())
+                    .content("Turn aborted by security policy.")
                     .abortedByHuman(true)
                     .toolExecutions(observedTools)
                     .durationMs(duration)
@@ -127,16 +137,22 @@ class DefaultAgentChatService implements AgentChatService {
                     .toolExecutions(observedTools)
                     .durationMs(duration)
                     .build();
+        } finally {
+            HitlConversationContext.clear();
         }
     }
 
     @Override
     public Flux<ServerSentEvent<String>> askStream(String prompt, String conversationId) {
-        String convId = normalizeConvId(conversationId);
+        long start = System.currentTimeMillis();
+        String convId = this.sessionManager.resolveOrIssue(conversationId);
         try {
             this.guardrailService.validateInput(prompt);
         } catch (GuardrailViolationException ex) {
+            long duration = System.currentTimeMillis() - start;
+            this.events.publishEvent(ChatTurnCompletedEvent.of(convId, true, false, duration));
             return Flux.just(
+                    sse("session", convId),
                     sse("error", ex.getMessage()),
                     sse("done", "")
             );
@@ -144,8 +160,11 @@ class DefaultAgentChatService implements AgentChatService {
 
         ChatClient chatClient = this.chatClientProvider.getIfAvailable();
         if (chatClient == null) {
+            long duration = System.currentTimeMillis() - start;
+            this.events.publishEvent(ChatTurnCompletedEvent.of(convId, false, false, duration));
             return Flux.just(
-                    sse("error", "ChatClient not configured (missing CHAT_KEY)."),
+                    sse("session", convId),
+                    sse("error", "Chat service is not configured."),
                     sse("done", "")
             );
         }
@@ -154,6 +173,7 @@ class DefaultAgentChatService implements AgentChatService {
         ToolCallObservingAdvisor observer = new ToolCallObservingAdvisor(
                 event -> toolEvents.tryEmitNext(sse("tool", AgentJsonSupport.toJson(event)))
         );
+        AtomicBoolean blocked = new AtomicBoolean(false);
 
         Flux<ServerSentEvent<String>> tokens = chatClient.prompt()
                 .advisors(observer)
@@ -164,13 +184,29 @@ class DefaultAgentChatService implements AgentChatService {
                 .map(token -> sse("token", AgentJsonSupport.toJson(token)))
                 .doFinally(ignored -> toolEvents.tryEmitComplete());
 
-        return Flux.merge(tokens, toolEvents.asFlux())
-                .onErrorResume(ex -> Flux.just(sse("error", ex.getMessage() != null ? ex.getMessage() : "Stream error")))
-                .concatWith(Flux.just(sse("done", "")));
+        return Flux.concat(
+                Flux.just(sse("session", convId)),
+                Flux.merge(tokens, toolEvents.asFlux())
+                        .onErrorResume(ex -> {
+                            if (ex instanceof GuardrailViolationException gve) {
+                                blocked.set(true);
+                                return Flux.just(sse("error", gve.getMessage()));
+                            }
+                            log.warn("[CHAT] [STREAM-ERROR] convId={}, error={}", convId, ex.getMessage());
+                            return Flux.just(sse("error", "Unable to complete chat response."));
+                        }),
+                Flux.defer(() -> {
+                    long duration = System.currentTimeMillis() - start;
+                    this.events.publishEvent(ChatTurnCompletedEvent.of(convId, blocked.get(), false, duration));
+                    return Flux.just(sse("done", ""));
+                })
+        );
     }
 
     @Override
     public void clearConversation(String conversationId) {
-        this.sessionService.delete(normalizeConvId(conversationId));
+        String convId = this.sessionManager.resolveOrIssue(conversationId);
+        this.sessionManager.revoke(convId);
+        this.sessionService.delete(convId);
     }
 }

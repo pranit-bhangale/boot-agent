@@ -9,12 +9,19 @@ import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
 import org.springframework.security.config.annotation.web.configurers.AbstractHttpConfigurer;
 import org.springframework.security.config.http.SessionCreationPolicy;
+import org.springframework.security.core.GrantedAuthority;
+import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.oauth2.core.DelegatingOAuth2TokenValidator;
 import org.springframework.security.oauth2.core.OAuth2TokenValidator;
 import org.springframework.security.oauth2.jwt.*;
 import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationConverter;
 import org.springframework.security.oauth2.server.resource.authentication.JwtGrantedAuthoritiesConverter;
 import org.springframework.security.web.SecurityFilterChain;
+
+import java.util.Collection;
+import java.util.LinkedHashSet;
+import java.util.Locale;
+import java.util.Set;
 
 /**
  * Stateless OAuth2 Resource Server security for {@code boot-mcp}.
@@ -64,7 +71,23 @@ class McpServerSecurityConfiguration {
         scopesConverter.setAuthoritiesClaimName("scope");
 
         JwtAuthenticationConverter converter = new JwtAuthenticationConverter();
-        converter.setJwtGrantedAuthoritiesConverter(scopesConverter);
+        converter.setJwtGrantedAuthoritiesConverter(jwt -> {
+            Set<GrantedAuthority> authorities = new LinkedHashSet<>(scopesConverter.convert(jwt));
+            Object rolesClaim = jwt.getClaims().get("roles");
+            if (rolesClaim instanceof Collection<?> roles) {
+                for (Object role : roles) {
+                    if (role != null) {
+                        String normalized = role.toString().trim().toUpperCase(Locale.ROOT);
+                        if (!normalized.isEmpty()) {
+                            authorities.add(new SimpleGrantedAuthority(
+                                    normalized.startsWith("ROLE_") ? normalized : "ROLE_" + normalized
+                            ));
+                        }
+                    }
+                }
+            }
+            return authorities;
+        });
         return converter;
     }
 }

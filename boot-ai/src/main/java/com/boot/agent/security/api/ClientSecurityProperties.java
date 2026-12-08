@@ -14,9 +14,4 @@ public record ClientSecurityProperties(
         @NotBlank @DefaultValue("boot-mcp") String mcpRegistrationId,
         @DefaultValue("true") boolean requireMcpAuthToken
 ) {
-    public ClientSecurityProperties {
-        if (mcpRegistrationId == null || mcpRegistrationId.isBlank()) {
-            mcpRegistrationId = "boot-mcp";
-        }
-    }
 }

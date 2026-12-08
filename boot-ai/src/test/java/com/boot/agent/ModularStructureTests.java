@@ -6,7 +6,7 @@ import org.springframework.modulith.docs.Documenter;
 
 class ModularStructureTests {
 
-    private static final ApplicationModules MODULES = ApplicationModules.of(ClientAgentApplication.class);
+    private static final ApplicationModules MODULES = ApplicationModules.of(BootAgent.class);
 
     @Test
     void verifiesModularStructure() {

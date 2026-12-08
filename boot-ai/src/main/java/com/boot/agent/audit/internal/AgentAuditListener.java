@@ -36,7 +36,8 @@ class AgentAuditListener {
     @EventListener
     void onToolApproval(ToolApprovalAuditEvent event) {
         this.meters.counter(
-                "boot.agent.hitl.decisions", "tool", event.toolName(),
+                "boot.agent.hitl.decisions",
+                "tool", event.toolName(),
                 "approved", String.valueOf(event.approved())).increment();
         log.info("[AUDIT] [HITL] tool={}, callId={}, approved={}, session={}, reason={}",
                 event.toolName(), event.toolCallId(), event.approved(), event.allowForSession(), event.reason());

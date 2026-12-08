@@ -38,7 +38,7 @@ class KeyLoaderTests {
                 "boot-mcp",
                 null,
                 null,
-                new AuthServerProperties.JwkSpec("pem-kid", pubFile.toString(), privFile.toString(), "", ""),
+                new AuthServerProperties.JwkSpec("pem-kid", pubFile.toString(), privFile.toString(), "", "", true),
                 Map.of()
         );
 
@@ -62,5 +62,21 @@ class KeyLoaderTests {
         assertThatThrownBy(() -> KeyLoader.loadPublicKey(tempDir.resolve("missing.pem").toString()))
                 .isInstanceOf(IllegalStateException.class)
                 .hasMessageContaining("missing.pem");
+    }
+
+    @Test
+    void rejectsMissingKeysWhenEphemeralFallbackIsDisabled() {
+        AuthServerProperties props = new AuthServerProperties(
+                "http://localhost:9000",
+                "boot-mcp",
+                null,
+                null,
+                new AuthServerProperties.JwkSpec("prod-kid", "", "", "", "", false),
+                Map.of()
+        );
+
+        assertThatThrownBy(() -> new ConfigurableRsaKeyProvider(props).resolveSigningKey())
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining("ephemeral");
     }
 }

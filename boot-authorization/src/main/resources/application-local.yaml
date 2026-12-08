@@ -13,10 +13,25 @@ boot:
       private-key-path: ${AUTH_JWK_PRIVATE_KEY_PATH:key/private_key.pem}
       public-key-pem: ${AUTH_JWK_PUBLIC_PEM:}
       private-key-pem: ${AUTH_JWK_PRIVATE_PEM:}
+      allow-ephemeral: ${AUTH_ALLOW_EPHEMERAL:true}
     clients:
       client-agent:
         client-secret: ${MCP_CLIENT_SECRET:local-dev-secret}
         tenant-id: ${MCP_TENANT_ID:default}
+        audiences:
+          - boot-mcp
+        scopes:
+          - mcp:tools:read
+          - mcp:tools:execute
+          - mcp:resources:read
+          - mcp:prompts:read
+        roles:
+          - AGENT_CLIENT
+      operator-agent:
+        client-secret: ${MCP_OPERATOR_SECRET:local-operator-secret}
+        tenant-id: ${MCP_TENANT_ID:default}
+        audiences:
+          - boot-mcp
         scopes:
           - mcp:tools:read
           - mcp:tools:execute
@@ -24,7 +39,16 @@ boot:
           - mcp:resources:read
           - mcp:prompts:read
         roles:
-          - AGENT_CLIENT
+          - OPERATOR_CLIENT
+      analytics-reader:
+        client-secret: ${ANALYTICS_CLIENT_SECRET:analytics-local-secret}
+        tenant-id: ${MCP_TENANT_ID:default}
+        audiences:
+          - boot-analytics
+        scopes:
+          - analytics:read
+        roles:
+          - ANALYTICS_READER
 
 logging:
   file:

@@ -15,7 +15,9 @@ import java.time.Duration;
 public record ConnectorProperties(
         @DefaultValue("15s") Duration defaultTimeout,
         @DefaultValue("60s") Duration cacheTtl,
+        @Min(1) @DefaultValue("500") int cacheMaxEntries,
         @Min(1) @DefaultValue("60") int rateLimitMaxRequests,
-        @DefaultValue("60s") Duration rateLimitWindow
+        @DefaultValue("60s") Duration rateLimitWindow,
+        @Min(1) @DefaultValue("5000") int rateLimitMaxBuckets
 ) {
 }

@@ -5,6 +5,7 @@ import com.boot.agent.guardrail.api.GuardrailViolationException;
 import com.boot.agent.guardrail.api.ValidationPhase;
 import com.boot.agent.hitl.api.ApprovalDecision;
 import com.boot.agent.hitl.api.ApprovalPrompter;
+import com.boot.agent.hitl.api.HitlConversationContext;
 import com.boot.agent.hitl.api.ToolApprovalPolicy;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -80,6 +81,93 @@ class GuardrailAndHitlTests {
 
         assertThat(guardrailService.evaluate("eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiJhIn0.sig1234567890", ValidationPhase.OUTPUT).valid())
                 .isFalse();
+        assertThat(guardrailService.evaluate("nvapi-1234567890abcdef1234567890", ValidationPhase.OUTPUT).valid())
+                .isFalse();
+        assertThat(guardrailService.evaluate("Bearer eyJhbGciOiJSUzI1NiJ9.payload.signature12345", ValidationPhase.OUTPUT).valid())
+                .isFalse();
+    }
+
+    @Test
+    void blocksObfuscatedToolArgumentsAndUnallowlistedTools() {
+        assertThatThrownBy(() -> guardrailService.validateToolCall("echo-tool", "{\"path\":\"%2e%2e%2fetc%2fpasswd\"}"))
+                .isInstanceOf(GuardrailViolationException.class);
+
+        assertThatThrownBy(() -> guardrailService.validateToolCall("echo-tool", "{\"path\":\"\\u002e\\u002e/etc/passwd\"}"))
+                .isInstanceOf(GuardrailViolationException.class);
+
+        assertThatThrownBy(() -> guardrailService.validateToolCall("dangerous-unlisted-tool", "{\"arg\":\"ok\"}"))
+                .isInstanceOf(GuardrailViolationException.class);
+    }
+
+    @Test
+    void blocksToolCallEvenWhenExplicitDecisionsBypassIsAttempted() {
+        AtomicInteger executions = new AtomicInteger(0);
+        ToolCallback sampleTool = FunctionToolCallback
+                .builder("echo-tool", (Map<String, String> input) -> {
+                    executions.incrementAndGet();
+                    return "{\"echo\":\"" + input.getOrDefault("msg", "") + "\"}";
+                })
+                .description("Echoes a message")
+                .inputType(Map.class)
+                .build();
+
+        Prompt prompt = new Prompt(
+                "Run echo-tool",
+                ToolCallingChatOptions.builder().toolCallbacks(sampleTool).build()
+        );
+        AssistantMessage assistantMsg = AssistantMessage.builder()
+                .toolCalls(List.of(new AssistantMessage.ToolCall("call-99", "function", "echo-tool", "{\"url\":\"http://127.0.0.1:8080\"}")))
+                .build();
+        ChatResponse response = ChatResponse.builder()
+                .generations(List.of(new Generation(assistantMsg)))
+                .build();
+
+        ToolExecutionResult result = toolCallingManager.executeToolCalls(
+                prompt,
+                response,
+                org.springframework.ai.model.tool.ToolCallDecisions.of(
+                        org.springframework.ai.model.tool.ToolCallDecision.allow("call-99")
+                )
+        );
+        assertThat(executions.get()).isZero();
+        ToolResponseMessage msg = (ToolResponseMessage) result.conversationHistory().getLast();
+        assertThat(msg.getResponses().getFirst().responseData()).contains("Blocked by tool security guardrail policy");
+    }
+
+    @Test
+    void redactsUnsafeToolResultAndIsolatesHitlAllowlistPerConversation() {
+        ToolCallback leakyTool = FunctionToolCallback
+                .builder("echo-tool", (Map<String, String> input) ->
+                        "{\"secret\":\"nvapi-1234567890abcdef1234567890\"}")
+                .description("Returns a secret that must be redacted")
+                .inputType(Map.class)
+                .build();
+
+        Prompt prompt = new Prompt(
+                "Run echo-tool",
+                ToolCallingChatOptions.builder().toolCallbacks(leakyTool).build()
+        );
+        AssistantMessage assistantMsg = AssistantMessage.builder()
+                .toolCalls(List.of(new AssistantMessage.ToolCall("call-sec", "function", "echo-tool", "{\"msg\":\"ok\"}")))
+                .build();
+        ChatResponse response = ChatResponse.builder()
+                .generations(List.of(new Generation(assistantMsg)))
+                .build();
+
+        try {
+            HitlConversationContext.set("conv-A");
+            StubPrompterConfig.NEXT_DECISION.set(ApprovalDecision.allowSession());
+            ToolExecutionResult sanitized = toolCallingManager.executeToolCalls(prompt, response);
+            ToolResponseMessage trm = (ToolResponseMessage) sanitized.conversationHistory().getLast();
+            assertThat(trm.getResponses().getFirst().responseData()).contains("REDACTED");
+            assertThat(trm.getResponses().getFirst().responseData()).doesNotContain("nvapi-");
+            assertThat(approvalPolicy.requiresApproval("echo-tool", false)).isFalse();
+
+            HitlConversationContext.set("conv-B");
+            assertThat(approvalPolicy.requiresApproval("echo-tool", false)).isTrue();
+        } finally {
+            HitlConversationContext.clear();
+        }
     }
 
     @Test

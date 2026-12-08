@@ -2,14 +2,19 @@ package com.boot.mcp.tool.internal;
 
 import com.boot.mcp.connector.api.CapabilityConnector;
 import com.boot.mcp.connector.api.ConnectorMetadata;
+import com.boot.mcp.connector.api.ConnectorMetadata.RiskLevel;
 import com.boot.mcp.connector.api.ConnectorRegistry;
 import com.boot.mcp.security.api.CallerContext;
 import com.boot.mcp.security.api.CallerContextResolver;
+import com.boot.mcp.shared.api.ConnectorException;
+import com.boot.mcp.shared.api.ConnectorException.ErrorCode;
 import com.boot.mcp.shared.api.ExecutionMeta;
 import com.boot.mcp.shared.api.JsonSupport;
 import com.boot.mcp.shared.api.McpEnvelope;
 import com.boot.mcp.shared.api.McpScopes;
 import com.boot.mcp.tool.api.ToolExecutionEvent;
+import jakarta.validation.ConstraintViolation;
+import jakarta.validation.Validator;
 import org.springframework.ai.mcp.annotation.McpTool;
 import org.springframework.ai.mcp.annotation.McpTool.McpAnnotations;
 import org.springframework.ai.mcp.annotation.McpToolParam;
@@ -20,6 +25,8 @@ import org.springframework.stereotype.Component;
 
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
+import java.util.stream.Collectors;
 
 /**
  * Generic connector discovery and dispatch {@code @McpTool} adapters enabling uniform
@@ -31,15 +38,18 @@ class ConnectorDispatchTools {
     private final ConnectorRegistry registry;
     private final CallerContextResolver callerResolver;
     private final ApplicationEventPublisher events;
+    private final Validator validator;
 
     ConnectorDispatchTools(
             ConnectorRegistry registry,
             CallerContextResolver callerResolver,
-            ApplicationEventPublisher events
+            ApplicationEventPublisher events,
+            Validator validator
     ) {
         this.registry = registry;
         this.callerResolver = callerResolver;
         this.events = events;
+        this.validator = validator;
     }
 
     @PreAuthorize("hasAuthority('" + McpScopes.TOOLS_READ + "')")
@@ -95,8 +105,12 @@ class ConnectorDispatchTools {
             this.events.publishEvent(ToolExecutionEvent.of("invoke-connector", connectorId, caller.subject(), "DENIED", 0L));
             throw new AccessDeniedException("Missing required scope '" + requiredScope + "' for connector " + connectorId);
         }
+        if (connector.metadata().riskLevel() == RiskLevel.ELEVATED && !caller.hasScope(McpScopes.TOOLS_WRITE)) {
+            this.events.publishEvent(ToolExecutionEvent.of("invoke-connector", connectorId, caller.subject(), "DENIED", 0L));
+            throw new AccessDeniedException("Elevated connector '" + connectorId + "' requires " + McpScopes.TOOLS_WRITE);
+        }
 
-        McpEnvelope<?> envelope = executeUntyped(connector, arguments != null ? arguments : Map.of(), caller);
+        McpEnvelope<?> envelope = executeUntyped(connector, arguments != null ? arguments : Map.of(), caller, this.validator);
         long durationMs = System.currentTimeMillis() - start;
         this.events.publishEvent(ToolExecutionEvent.of(
                 "invoke-connector", connectorId, caller.subject(), envelope.status().name(), durationMs
@@ -107,9 +121,29 @@ class ConnectorDispatchTools {
     private static <REQ, RES> McpEnvelope<RES> executeUntyped(
             CapabilityConnector<REQ, RES> connector,
             Map<String, Object> rawArgs,
-            CallerContext caller
+            CallerContext caller,
+            Validator validator
     ) {
-        REQ typedRequest = JsonSupport.mapper().convertValue(rawArgs, connector.requestType());
+        REQ typedRequest;
+        try {
+            typedRequest = JsonSupport.mapper().convertValue(rawArgs, connector.requestType());
+        } catch (IllegalArgumentException ex) {
+            throw new ConnectorException(
+                    ErrorCode.VALIDATION_FAILED,
+                    connector.metadata().id(),
+                    "Invalid arguments for connector " + connector.metadata().id(),
+                    ex
+            );
+        }
+        if (typedRequest != null) {
+            Set<ConstraintViolation<REQ>> violations = validator.validate(typedRequest);
+            if (!violations.isEmpty()) {
+                String details = violations.stream()
+                        .map(v -> v.getPropertyPath() + ": " + v.getMessage())
+                        .collect(Collectors.joining("; "));
+                throw new ConnectorException(ErrorCode.VALIDATION_FAILED, connector.metadata().id(), details);
+            }
+        }
         return connector.executeAsync(typedRequest, caller).join();
     }
 }

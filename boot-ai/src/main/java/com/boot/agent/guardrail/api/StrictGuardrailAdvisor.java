@@ -9,16 +9,13 @@ import org.springframework.ai.chat.client.advisor.api.CallAdvisor;
 import org.springframework.ai.chat.client.advisor.api.CallAdvisorChain;
 import org.springframework.ai.chat.client.advisor.api.StreamAdvisor;
 import org.springframework.ai.chat.client.advisor.api.StreamAdvisorChain;
-import org.springframework.ai.chat.messages.AssistantMessage;
 import org.springframework.ai.chat.messages.UserMessage;
-import org.springframework.ai.chat.model.ChatResponse;
 import org.springframework.ai.chat.model.Generation;
 import org.springframework.core.Ordered;
 import reactor.core.publisher.Flux;
 
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Map;
 
 /**
  * Spring AI advisor enforcing input and output guardrails.
@@ -57,14 +54,15 @@ public class StrictGuardrailAdvisor implements CallAdvisor, StreamAdvisor, Order
         if (!this.properties.enabled()) return chain.nextCall(request);
         if (this.stage == Stage.INPUT) {
             GuardrailResult input = this.guardrailService.evaluate(extractUserText(request), ValidationPhase.INPUT);
-            if (!input.valid()) return block(request, input, ValidationPhase.INPUT);
+            if (!input.valid()) throw blockException(input, ValidationPhase.INPUT);
             return chain.nextCall(request);
         }
         ChatClientResponse response = chain.nextCall(request);
         String responseText = extractResponseText(response);
         if (responseText.isEmpty()) return response;
         GuardrailResult output = this.guardrailService.evaluate(responseText, ValidationPhase.OUTPUT);
-        return output.valid() ? response : block(request, output, ValidationPhase.OUTPUT);
+        if (!output.valid()) throw blockException(output, ValidationPhase.OUTPUT);
+        return response;
     }
 
     @Override
@@ -72,7 +70,7 @@ public class StrictGuardrailAdvisor implements CallAdvisor, StreamAdvisor, Order
         if (!this.properties.enabled()) return chain.nextStream(request);
         if (this.stage == Stage.INPUT) {
             GuardrailResult input = this.guardrailService.evaluate(extractUserText(request), ValidationPhase.INPUT);
-            if (!input.valid()) return Flux.just(block(request, input, ValidationPhase.INPUT));
+            if (!input.valid()) return Flux.error(blockException(input, ValidationPhase.INPUT));
             return chain.nextStream(request);
         }
         return chain.nextStream(request)
@@ -87,21 +85,16 @@ public class StrictGuardrailAdvisor implements CallAdvisor, StreamAdvisor, Order
                     String fullText = textBuffer.toString();
                     if (!fullText.isEmpty()) {
                         GuardrailResult output = this.guardrailService.evaluate(fullText, ValidationPhase.OUTPUT);
-                        if (!output.valid()) return Flux.just(block(request, output, ValidationPhase.OUTPUT));
+                        if (!output.valid()) return Flux.error(blockException(output, ValidationPhase.OUTPUT));
                     }
                     return Flux.fromIterable(nonEmpty);
                 });
     }
 
-    private ChatClientResponse block(ChatClientRequest request, GuardrailResult result, ValidationPhase phase) {
+    private GuardrailViolationException blockException(GuardrailResult result, ValidationPhase phase) {
         String rule = result.violations().isEmpty() ? "UNKNOWN" : result.violations().getFirst().ruleName();
         log.warn("[GUARDRAIL] [{}-BLOCKED] rule={}", phase, rule);
-        return ChatClientResponse.builder()
-                .chatResponse(ChatResponse.builder()
-                        .generations(List.of(new Generation(new AssistantMessage(result.firstViolationMessage()))))
-                        .build())
-                .context(Map.copyOf(request.context()))
-                .build();
+        return new GuardrailViolationException(phase, result.violations(), result.firstViolationMessage());
     }
 
     @Override

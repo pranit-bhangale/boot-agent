@@ -109,9 +109,10 @@ class DefaultMcpCatalogService implements McpCatalogService {
     @Override
     public String readResource(String uri) {
         List<McpSyncClient> clients = this.clientsProvider.getIfAvailable(List::of);
+        McpSchema.ReadResourceRequest request = McpSchema.ReadResourceRequest.builder(uri).build();
         for (McpSyncClient client : clients) {
             try {
-                McpSchema.ReadResourceResult res = client.readResource(new McpSchema.ReadResourceRequest(uri));
+                McpSchema.ReadResourceResult res = client.readResource(request);
                 return res.contents().stream()
                         .filter(McpSchema.TextResourceContents.class::isInstance)
                         .map(McpSchema.TextResourceContents.class::cast)
@@ -128,9 +129,12 @@ class DefaultMcpCatalogService implements McpCatalogService {
     public String renderPrompt(String promptName, Map<String, Object> arguments) {
         List<McpSyncClient> clients = this.clientsProvider.getIfAvailable(List::of);
         Map<String, Object> safeArgs = arguments != null ? arguments : Map.of();
+        McpSchema.GetPromptRequest request = McpSchema.GetPromptRequest.builder(promptName)
+                .arguments(safeArgs)
+                .build();
         for (McpSyncClient client : clients) {
             try {
-                McpSchema.GetPromptResult res = client.getPrompt(new McpSchema.GetPromptRequest(promptName, safeArgs));
+                McpSchema.GetPromptResult res = client.getPrompt(request);
                 return res.messages().stream()
                         .map(m -> m.role() + ": " + (m.content() instanceof McpSchema.TextContent tc ? tc.text() : m.content().toString()))
                         .collect(Collectors.joining("\n"));

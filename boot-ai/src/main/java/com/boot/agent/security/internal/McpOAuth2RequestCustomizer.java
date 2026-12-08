@@ -4,6 +4,7 @@ import com.boot.agent.security.api.ClientSecurityProperties;
 import com.boot.agent.security.api.TokenProvider;
 import io.modelcontextprotocol.client.transport.customizer.McpSyncHttpClientRequestCustomizer;
 import io.modelcontextprotocol.common.McpTransportContext;
+import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
 
@@ -17,26 +18,27 @@ import java.util.Optional;
  */
 @Slf4j
 @Component
+@RequiredArgsConstructor
 class McpOAuth2RequestCustomizer implements McpSyncHttpClientRequestCustomizer {
 
     private final TokenProvider tokenProvider;
     private final ClientSecurityProperties properties;
 
-    McpOAuth2RequestCustomizer(TokenProvider tokenProvider, ClientSecurityProperties properties) {
-        this.tokenProvider = tokenProvider;
-        this.properties = properties;
-    }
-
     @Override
     public void customize(
-            HttpRequest.Builder builder, String method, URI endpoint,
+            HttpRequest.Builder builder,
+            String method, URI endpoint,
             String body, McpTransportContext context
     ) {
         Optional<String> token = this.tokenProvider.resolveBearerToken(this.properties.mcpRegistrationId());
         if (token.isPresent()) {
             builder.header("Authorization", "Bearer " + token.get());
         } else if (this.properties.requireMcpAuthToken()) {
-            log.warn("[SECURITY] [MCP-NO-TOKEN] Failed to resolve OAuth2 token for registration={}", this.properties.mcpRegistrationId());
+            log.error("[SECURITY] [MCP-NO-TOKEN] Fail-closed: unable to resolve OAuth2 token for registration={}",
+                    this.properties.mcpRegistrationId());
+            throw new IllegalStateException(
+                    "Fail-closed: unable to acquire OAuth2 Bearer token for MCP registration '" + this.properties.mcpRegistrationId() + "'."
+            );
         }
     }
 }

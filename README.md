@@ -1,45 +1,53 @@
 # boot-agent
 
-Modular-monolith AI Agent + MCP Server + OAuth 2.1 Authorization Server platform built with **Java 25**, **Spring Boot 4.2.0**, **Spring AI 2.1.0**, **Spring Security 7.2**, **Spring Modulith 2.2.0-M1**, and **Spring Shell 4.0.4**.
+Modular-monolith Web AI Agent + MCP Server + OAuth 2.1 Authorization Server + Kafka/ClickHouse Analytics platform built with **Java 25**, **Spring Boot 4.2.0**, **Spring AI 2.1.0**, **Spring Security 7.2**, and **Spring Modulith 2.2.0-M1**.
 
-## Projects & Ports
+## Architecture & Ports
 
-1. **`boot-authorization`** (`com.boot.authorization`, port `9000`): Dedicated Spring Security OAuth 2.1 / OIDC Authorization Server (`spring-boot-starter-security-oauth2-authorization-server`):
-   - `shared.api`: `AuthServerProperties`
-   - `client.api` / `client.internal`: `ClientCatalogPort`, `RegisteredClientRepository` (`client_credentials`, BCrypt secrets, TTL settings)
-   - `token.api` / `token.internal`: `TokenIssuedEvent`, cached RS256 `JWKSource`, `McpJwtTokenCustomizer` (adds `aud=boot-mcp`, `azp`, `client_id`, `tenant_id`, `roles`)
-   - `security.internal`: `OAuth2AuthorizationServerConfigurer` (`/oauth2/token`, `/oauth2/jwks`, `/.well-known/openid-configuration`)
-   - `audit.internal`: Async virtual-thread token issuance metrics & audit logs
+| Service | Port | Security Model | Role |
+| :--- | :--- | :--- | :--- |
+| **`boot-authorization`** | `9000` | OAuth 2.1 / OIDC Authorization Server | Issues audience-scoped RS256 JWTs (`boot-mcp`, `boot-analytics`) via `client_credentials` |
+| **`boot-mcp`** | `8081` | Stateless OAuth2 Resource Server (`aud=boot-mcp`) | Hosts `@PreAuthorize`-protected MCP tools, resources, and prompts over Streamable HTTP (`/mcp`) |
+| **`boot-ai`** | `8080` | Public Web Chat API + HTTP Basic `/api/v1/admin/**` | Public Chat UI/REST/SSE + 4-phase Guardrails + Per-conversation HITL + AOP/`ThreadLocal` JSON & Kafka tracing |
+| **`boot-analytics`** | `8082` | Stateless OAuth2 Resource Server (`aud=boot-analytics`) | Consumes `boot.agent.conversation.traces` from Kafka, writes turns & parent–child spans to ClickHouse, exposes `/api/v1/analytics/**` + Actuator + OpenTelemetry |
 
-2. **`boot-mcp`** (`com.boot.mcp`, port `8081`): Pure stateless OAuth2 Resource Server + Streamable HTTP MCP Server (`/mcp`):
-   - Validates RS256 JWTs locally against cached JWKs from `auth-server` (`iss` + `aud=boot-mcp` + `@PreAuthorize` `SCOPE_mcp:*`)
-   - Modular `api`/`internal` separation across `shared`, `security`, `connector`, `tool`, `resource`, `prompt`, `audit`
-   - Generic `CapabilityConnector<REQ, RES>`, `ResourceConnector<Q, R>`, `ResilientConnectorRunner`, and Java 25 virtual-thread `AsyncFanOutExecutor` (`CompletableFuture`)
+## Infrastructure (Docker Compose: Kafka + ClickHouse + UIs)
 
-3. **`client-agent`** (`com.boot.agent`, port `8080`): Spring Shell 4.0 CLI + Agent Client:
-   - Single-flight cached OAuth2 `client_credentials` token manager (`OAuth2TokenService`) + `McpOAuth2RequestCustomizer`
-   - 4-phase fail-closed guardrails (`INPUT`, `TOOL_CALL`, `TOOL_RESULT`, `OUTPUT`) + buffered streaming `StrictGuardrailAdvisor`
-   - Interactive HITL tool confirmation (`HumanApprovalToolCallingManager` + `ConsoleApprovalPrompter`) using Spring AI 2.1 `ToolCallDecisions`
+Start Kafka, Kafka UI, ClickHouse, and ClickHouse UI:
 
-## Running Locally
+```powershell
+docker compose up -d
+```
 
-1. Start **`boot-authorization`** (port `9000`):
+- **ClickHouse Play UI (built-in)**: `http://localhost:8123/play`
+- **ClickHouse Web UI (`ch-ui`)**: `http://localhost:5521` (HTTP endpoint `http://localhost:8123`, user `analytics`, password `analytics-local-pass`, DB `boot_analytics`)
+- **Kafka UI**: `http://localhost:8085` (broker `localhost:9092`)
+
+> Note: ClickHouse native TCP is mapped to host port `9001:9000` so it never conflicts with `boot-authorization` on port `9000`.
+
+## Running Services Locally
+
+1. Start **`boot-authorization`** (`9000`):
    ```powershell
    cd boot-authorization
    .\gradlew.bat bootRun
    ```
-2. Start **`boot-mcp`** (port `8081`):
+2. Start **`boot-mcp`** (`8081`):
    ```powershell
    cd boot-mcp
    .\gradlew.bat bootRun
    ```
-3. Start **`client-agent`** (port `8080` + interactive Spring Shell):
+3. Start **`boot-analytics`** (`8082`):
    ```powershell
-   cd client-agent
+   cd boot-analytics
+   .\gradlew.bat bootRun
+   ```
+4. Start **`boot-ai`** (`8080`):
+   ```powershell
+   cd boot-ai
    $env:CHAT_KEY="your-api-key"
    .\gradlew.bat bootRun
    ```
-4. In the Spring Shell prompt:
-   - `auth-status` — verify OAuth2 JWT acquired from `auth-server`
-   - `mcp-servers`, `mcp-tools`, `mcp-resources`, `mcp-prompts` — inspect MCP capabilities
-   - `ask -m "Run system diagnostics"` — triggers HITL approval prompt (`[y]es / [n]o / [a]lways / [q]uit`) before executing on `boot-mcp`
+5. Open `http://localhost:8080/` or call `POST http://localhost:8080/api/v1/chat`:
+   - Each completed turn writes `logs/conversations/<conversationId>/turn-XXXX-<traceId>.json` **and** publishes to Kafka `boot.agent.conversation.traces` -> persisted into `boot_analytics.agent_conversation_turns` & `boot_analytics.agent_trace_spans`.
+   - Query analytics via `boot-analytics` (`GET /api/v1/analytics/summary`, `/conversations/{id}/turns`, `/traces/{traceId}`) using an `analytics-reader` OAuth2 token (`aud=boot-analytics`, `scope=analytics:read`).

@@ -9,31 +9,33 @@ import org.springframework.stereotype.Component;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 
 /**
- * Spring-backed registry auto-discovering all {@link CapabilityConnector} and {@link ResourceConnector} beans.
+ * Spring-backed registry auto-discovering all {@link CapabilityConnector} and {@link ResourceConnector} beans,
+ * stored as an immutable {@link AtomicReference} snapshot for lock-free lookups.
  */
 @Component
 class DefaultConnectorRegistry implements ConnectorRegistry {
 
-    private final Map<String, CapabilityConnector<?, ?>> capabilities;
-    private final Map<String, ResourceConnector<?, ?>> resources;
+    private final AtomicReference<RegistrySnapshot> snapshot;
 
     DefaultConnectorRegistry(
             List<CapabilityConnector<?, ?>> capabilityList,
             List<ResourceConnector<?, ?>> resourceList
     ) {
-        this.capabilities = capabilityList.stream()
+        Map<String, CapabilityConnector<?, ?>> capabilities = capabilityList.stream()
                 .collect(Collectors.toUnmodifiableMap(c -> c.metadata().id(), Function.identity()));
-        this.resources = resourceList.stream()
+        Map<String, ResourceConnector<?, ?>> resources = resourceList.stream()
                 .collect(Collectors.toUnmodifiableMap(ResourceConnector::id, Function.identity()));
+        this.snapshot = new AtomicReference<>(new RegistrySnapshot(capabilities, resources));
     }
 
     @Override
     public Optional<CapabilityConnector<?, ?>> findCapability(String id) {
-        return Optional.ofNullable(this.capabilities.get(id));
+        return Optional.ofNullable(this.snapshot.get().capabilities().get(id));
     }
 
     @Override
@@ -41,7 +43,7 @@ class DefaultConnectorRegistry implements ConnectorRegistry {
     public <REQ, RES> Optional<CapabilityConnector<REQ, RES>> findCapability(
             String id, Class<REQ> reqType, Class<RES> resType
     ) {
-        CapabilityConnector<?, ?> found = this.capabilities.get(id);
+        CapabilityConnector<?, ?> found = this.snapshot.get().capabilities().get(id);
         if (found == null) return Optional.empty();
         if (!reqType.isAssignableFrom(found.requestType())
                 || !resType.isAssignableFrom(found.responseType())) return Optional.empty();
@@ -50,14 +52,20 @@ class DefaultConnectorRegistry implements ConnectorRegistry {
 
     @Override
     public Optional<ResourceConnector<?, ?>> findResource(String id) {
-        return Optional.ofNullable(this.resources.get(id));
+        return Optional.ofNullable(this.snapshot.get().resources().get(id));
     }
 
     @Override
     public List<ConnectorMetadata> listCapabilities() {
-        return this.capabilities.values()
+        return this.snapshot.get().capabilities().values()
                 .stream()
                 .map(CapabilityConnector::metadata)
                 .toList();
+    }
+
+    private record RegistrySnapshot(
+            Map<String, CapabilityConnector<?, ?>> capabilities,
+            Map<String, ResourceConnector<?, ?>> resources
+    ) {
     }
 }

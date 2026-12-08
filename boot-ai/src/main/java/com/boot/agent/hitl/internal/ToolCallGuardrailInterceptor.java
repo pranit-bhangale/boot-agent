@@ -4,6 +4,7 @@ import com.boot.agent.guardrail.api.GuardrailResult;
 import com.boot.agent.guardrail.api.GuardrailService;
 import com.boot.agent.guardrail.api.GuardrailViolationException;
 import com.boot.agent.guardrail.api.ValidationPhase;
+import com.boot.agent.shared.api.AgentJsonSupport;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.ai.chat.messages.Message;
 import org.springframework.ai.chat.messages.ToolResponseMessage;
@@ -13,6 +14,7 @@ import org.springframework.stereotype.Component;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 
 /**
  * Single-responsibility guardrail interceptor validating tool call arguments before execution
@@ -56,7 +58,10 @@ class ToolCallGuardrailInterceptor {
                         updated.add(new ToolResponseMessage.ToolResponse(
                                 resp.id(),
                                 resp.name(),
-                                "{\"status\":\"REDACTED\",\"message\":\"" + check.firstViolationMessage() + "\"}"
+                                AgentJsonSupport.toJson(Map.of(
+                                        "status", "REDACTED",
+                                        "message", check.firstViolationMessage()
+                                ))
                         ));
                     } else {
                         updated.add(resp);

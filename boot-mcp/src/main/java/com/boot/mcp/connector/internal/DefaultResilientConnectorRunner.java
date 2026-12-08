@@ -41,7 +41,7 @@ class DefaultResilientConnectorRunner implements ResilientConnectorRunner {
         this.fanOutExecutor = fanOutExecutor;
         this.rateLimiter = rateLimiter;
         this.properties = properties;
-        this.cache = new TtlCache<>(properties.cacheTtl());
+        this.cache = new TtlCache<>(properties.cacheTtl(), properties.cacheMaxEntries());
     }
 
     private static int countOf(Object data) {

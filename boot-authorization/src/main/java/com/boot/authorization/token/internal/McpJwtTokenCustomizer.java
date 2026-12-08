@@ -37,17 +37,21 @@ class McpJwtTokenCustomizer implements OAuth2TokenCustomizer<JwtEncodingContext>
     public void customize(JwtEncodingContext context) {
         if (!OAuth2TokenType.ACCESS_TOKEN.equals(context.getTokenType())) return;
         String clientId = context.getRegisteredClient().getClientId();
-        context.getClaims().audience(List.of(this.properties.audience()));
+        var descriptorOpt = this.clientCatalog.findByClientId(clientId);
+        List<String> audiences = descriptorOpt
+                .map(d -> d.audiences().isEmpty() ? List.of(this.properties.audience()) : d.audiences())
+                .orElseGet(() -> List.of(this.properties.audience()));
+        context.getClaims().audience(audiences);
         context.getClaims().claim("azp", clientId);
         context.getClaims().claim("client_id", clientId);
-        this.clientCatalog.findByClientId(clientId).ifPresent(descriptor -> {
+        descriptorOpt.ifPresent(descriptor -> {
             context.getClaims().claim("tenant_id", descriptor.tenantId());
             if (!descriptor.roles().isEmpty()) context.getClaims().claim("roles", descriptor.roles());
         });
         String grantType = Objects.requireNonNull(context.getAuthorizationGrantType(),
                 "Authorization grant type must not be null").getValue();
         this.events.publishEvent(TokenIssuedEvent.of(
-                clientId, grantType, this.properties.audience(), context.getAuthorizedScopes()
+                clientId, grantType, String.join(",", audiences), context.getAuthorizedScopes()
         ));
     }
 }

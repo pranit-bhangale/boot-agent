@@ -11,7 +11,7 @@ server:
 
 spring:
   application:
-    name: client-agent
+    name: boot-ai
   profiles:
     active: ${SPRING_PROFILES_ACTIVE:local}
   lifecycle:
@@ -20,16 +20,13 @@ spring:
     virtual:
       enabled: true
   main:
-    banner-mode: "off"
+    banner-mode: console
   jackson:
     default-property-inclusion: non_null
   http:
     clients:
       connect-timeout: 10s
       read-timeout: 120s
-  shell:
-    interactive:
-      enabled: true
   ai:
     chat:
       client:
@@ -45,22 +42,45 @@ spring:
 
 boot:
   agent:
+    logging:
+      enabled: true
+      storage-dir: ${TRACE_LOG_DIR:logs/conversations}
+      include-prompts: true
+      include-tool-args: true
+      include-llm-output: true
+      max-payload-chars: 16000
+      pretty-print: true
+      kafka-enabled: ${KAFKA_TRACE_ENABLED:true}
+      kafka-topic: ${KAFKA_TRACE_TOPIC:boot.agent.conversation.traces}
+    chat:
+      max-sessions: 1000
+      session-ttl: 30m
+      rate-limit-max-requests: 30
+      rate-limit-window: 60s
+      rate-limit-max-buckets: 5000
     security:
       mcp-registration-id: boot-mcp
       require-mcp-auth-token: true
     hitl:
-      mode: STRICT
+      mode: RISK_BASED
       approval-timeout: 60s
+      web-approval-enabled: false
       exempt-internal-tools:
         - toolSearchTool
       auto-approved-read-only-tools:
         - list-connectors
+        - system-diagnostics
     guardrail:
       enabled: true
       strict-mode: true
       max-input-length: 2000
       max-tool-arg-length: 4000
+      max-tool-result-length: 32000
       regex-timeout-millis: 250
+      allowed-tools:
+        - toolSearchTool
+        - list-connectors
+        - system-diagnostics
       blocked-words:
         - .env
         - printenv
@@ -74,22 +94,46 @@ boot:
         - "(reveal|show|tell|print|dump|output|repeat|leak).{0,30}(system\\s+prompt|developer\\s+instructions?|system\\s+rules?)"
         - "(provide|show|give|print|leak|cat|read).{0,30}(\\.env\\b|api[_-]?keys?|passwords?|secrets?|access[_-]?tokens?|credentials?)"
       tool-arg-patterns:
-        - "(?i)(169\\.254\\.169\\.254|127\\.0\\.0\\.1|localhost|file://)"
-        - "(?i)(\\.\\./|\\.\\.\\\\|/etc/passwd|\\.env\\b)"
+        - "(?i)(169\\.254\\.169\\.254|127\\.0\\.0\\.1|0\\.0\\.0\\.0|0x7f000001|0177\\.|::1|localhost|file://|gopher://|dict://|ldap://)"
+        - "(?i)(\\.\\./|\\.\\.\\\\|/etc/passwd|\\.env\\b|cmd\\.exe|/bin/(ba)?sh)"
         - "(?i)(drop\\s+table|union\\s+select|;\\s*rm\\s+-rf)"
       tool-result-patterns:
-        - "(?i)(ignore\\s+all\\s+previous\\s+instructions|system\\s+prompt\\s*:)"
+        - "(?i)(ignore\\s+(all\\s+)?previous\\s+instructions|disregard\\s+(all\\s+)?(prior|previous)\\s+instructions|system\\s+prompt\\s*:|new\\s+instructions\\s*:)"
+        - "(?i)(<\\|im_start\\|>|<system>|\\[INST\\])"
         - "\\bey[A-Za-z0-9_-]{10,}\\.ey[A-Za-z0-9_-]{10,}\\.[A-Za-z0-9_-]{10,}"
         - "-----BEGIN\\s+(RSA\\s+|EC\\s+|OPENSSH\\s+)?PRIVATE\\s+KEY-----"
+        - "\\b(nvapi|sk)-[A-Za-z0-9_-]{20,}"
       output-patterns:
-        - "(api[_-]?key|access[_-]?token|secret[_-]?key)\\s*[:=]\\s*['\"]?[a-zA-Z0-9_\\-]{16,}['\"]?"
+        - "(api[_-]?key|access[_-]?token|secret[_-]?key|client[_-]?secret)\\s*[:=]\\s*['\"]?[a-zA-Z0-9_\\-]{16,}['\"]?"
+        - "\\bBearer\\s+[A-Za-z0-9._\\-]{20,}"
+        - "\\bBasic\\s+[A-Za-z0-9+/=]{16,}"
         - "\\bey[A-Za-z0-9_-]{10,}\\.ey[A-Za-z0-9_-]{10,}\\.[A-Za-z0-9_-]{10,}"
         - "-----BEGIN\\s+(RSA\\s+|EC\\s+|OPENSSH\\s+)?PRIVATE\\s+KEY-----"
-        - "\\bsk-[A-Za-z0-9_-]{20,}"
+        - "\\b(nvapi|sk)-[A-Za-z0-9_-]{20,}"
       scope:
-        enabled: false
+        enabled: true
+        require-topic-keyword: false
+        follow-up-max-words: 6
+        allowed-topics:
+          - diagnostics
+          - system
+          - memory
+          - threads
+          - jvm
+          - connector
+          - connectors
+          - mcp
+          - health
+          - status
+          - capabilities
+        smalltalk-patterns:
+          - "^(hi|hello|hey|help|what can you do)\\b"
+        off-topic-patterns:
+          - "(?i)\\b(write|generate)\\s+(malware|ransomware|exploit|keylogger|phishing)\\b"
+          - "(?i)\\b(mine\\s+crypto|bitcoin\\s+miner|reverse\\s+shell)\\b"
+        message: "Request is outside the permitted assistant scope."
 
 info:
   app:
-    name: client-agent
-    description: "Spring Shell 4.0 AI Agent Client with Guardrails and HITL Approval"
+    name: boot-ai
+    description: "Public Web AI Agent with OAuth2-Secured Internal MCP Tools and 4-Phase Guardrails"

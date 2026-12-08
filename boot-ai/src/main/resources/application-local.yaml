@@ -6,6 +6,8 @@ spring:
     user:
       name: ${AGENT_API_USER:agent}
       password: ${AGENT_API_PASSWORD:agent-local-pass}
+      roles:
+        - ADMIN
     oauth2:
       client:
         registration:
@@ -18,24 +20,30 @@ spring:
             scope:
               - mcp:tools:read
               - mcp:tools:execute
-              - mcp:tools:write
               - mcp:resources:read
               - mcp:prompts:read
         provider:
           auth-server:
             token-uri: ${OAUTH2_TOKEN_URI:http://localhost:9000/oauth2/token}
+  kafka:
+    bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:localhost:9092}
+    producer:
+      key-serializer: org.apache.kafka.common.serialization.StringSerializer
+      value-serializer: org.apache.kafka.common.serialization.StringSerializer
   ai:
     openai:
-      api-key: ${CHAT_KEY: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}
+      api-key: ${CHAT_KEY:}
       base-url: ${CHAT_BASE_URL:https://integrate.api.nvidia.com/v1}
       chat:
         model: ${CHAT_MODEL:nvidia/nemotron-3.5-lightning-30b-a3b}
         temperature: 0.2
         max-completion-tokens: 2048
+        options:
+          stream-usage: true
     mcp:
       client:
         enabled: ${MCP_CLIENT_ENABLED:true}
-        name: client-agent
+        name: boot-ai
         version: 1.0.0
         type: SYNC
         initialized: ${MCP_INITIALIZE_ON_STARTUP:true}
@@ -48,11 +56,24 @@ spring:
               url: ${MCP_SERVER_URL:http://localhost:8081}
               endpoint: /mcp
 
+boot:
+  agent:
+    chat:
+      max-sessions: 1000
+      session-ttl: 30m
+      rate-limit-max-requests: 30
+      rate-limit-window: 60s
+      rate-limit-max-buckets: 5000
+    logging:
+      enabled: true
+      storage-dir: ${TRACE_LOG_DIR:logs/conversations}
+      pretty-print: true
+      kafka-enabled: ${KAFKA_TRACE_ENABLED:true}
+      kafka-topic: ${KAFKA_TRACE_TOPIC:boot.agent.conversation.traces}
+
 logging:
   file:
-    name: ${LOG_PATH:logs/client-agent.log}
-  threshold:
-    console: ${CONSOLE_LOG_THRESHOLD:WARN}
+    name: ${LOG_PATH:logs/boot-ai.log}
   level:
     root: ${LOG_LEVEL_ROOT:INFO}
     com.boot.agent: ${LOG_LEVEL:INFO}
