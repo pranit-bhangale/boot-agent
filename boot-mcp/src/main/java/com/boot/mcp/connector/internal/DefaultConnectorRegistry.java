@@ -43,9 +43,8 @@ class DefaultConnectorRegistry implements ConnectorRegistry {
     ) {
         CapabilityConnector<?, ?> found = this.capabilities.get(id);
         if (found == null) return Optional.empty();
-        if (!reqType.isAssignableFrom(found.requestType()) || !resType.isAssignableFrom(found.responseType())) {
-            return Optional.empty();
-        }
+        if (!reqType.isAssignableFrom(found.requestType())
+                || !resType.isAssignableFrom(found.responseType())) return Optional.empty();
         return Optional.of((CapabilityConnector<REQ, RES>) found);
     }
 
@@ -56,7 +55,8 @@ class DefaultConnectorRegistry implements ConnectorRegistry {
 
     @Override
     public List<ConnectorMetadata> listCapabilities() {
-        return this.capabilities.values().stream()
+        return this.capabilities.values()
+                .stream()
                 .map(CapabilityConnector::metadata)
                 .toList();
     }

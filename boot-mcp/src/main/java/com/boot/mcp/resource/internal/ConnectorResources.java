@@ -54,10 +54,8 @@ class ConnectorResources {
     ReadResourceResult getConnectorCatalog(McpSyncRequestContext context) {
         long start = System.currentTimeMillis();
         CallerContext caller = this.callerResolver.resolveCurrent();
-        if (context != null) {
-            context.debug("Reading connector catalog for caller=" + caller.subject());
-        }
-
+        if (context != null) context.debug("Reading connector catalog for caller=" + caller.subject());
+        
         @SuppressWarnings("unchecked")
         ResourceConnector<String, List<ConnectorMetadata>> connector =
                 (ResourceConnector<String, List<ConnectorMetadata>>) this.registry

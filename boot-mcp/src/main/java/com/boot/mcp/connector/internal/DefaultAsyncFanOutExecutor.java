@@ -27,17 +27,12 @@ class DefaultAsyncFanOutExecutor implements AsyncFanOutExecutor {
 
     @Override
     public <T> CompletableFuture<List<FanOutResult<T>>> fanOut(List<NamedTask<T>> tasks, Duration timeout) {
-        if (tasks == null || tasks.isEmpty()) {
-            return CompletableFuture.completedFuture(List.of());
-        }
+        if (tasks == null || tasks.isEmpty()) return CompletableFuture.completedFuture(List.of());
         long timeoutMs = timeout != null && !timeout.isNegative() && !timeout.isZero()
-                ? timeout.toMillis()
-                : 15_000L;
-
+                ? timeout.toMillis() : 15_000L;
         List<CompletableFuture<FanOutResult<T>>> futures = tasks.stream()
                 .map(task -> runNamedTask(task, timeoutMs))
                 .toList();
-
         return CompletableFuture.allOf(futures.toArray(CompletableFuture[]::new))
                 .thenApply(ignored -> futures.stream().map(CompletableFuture::join).toList());
     }
@@ -45,8 +40,7 @@ class DefaultAsyncFanOutExecutor implements AsyncFanOutExecutor {
     @Override
     public <T> CompletableFuture<T> supplyAsync(Supplier<T> task, Duration timeout) {
         long timeoutMs = timeout != null && !timeout.isNegative() && !timeout.isZero()
-                ? timeout.toMillis()
-                : 15_000L;
+                ? timeout.toMillis() : 15_000L;
         return CompletableFuture.supplyAsync(task, this.virtualExecutor)
                 .orTimeout(timeoutMs, TimeUnit.MILLISECONDS);
     }
@@ -57,9 +51,7 @@ class DefaultAsyncFanOutExecutor implements AsyncFanOutExecutor {
                 .orTimeout(timeoutMs, TimeUnit.MILLISECONDS)
                 .handle((value, ex) -> {
                     long elapsedMs = TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - startNanos);
-                    if (ex == null) {
-                        return FanOutResult.ok(task.name(), value, elapsedMs);
-                    }
+                    if (ex == null) return FanOutResult.ok(task.name(), value, elapsedMs);
                     Throwable cause = ex.getCause() != null ? ex.getCause() : ex;
                     log.warn("[CONNECTOR] [FANOUT-TASK-FAILED] task={}, error={}", task.name(), cause.getMessage());
                     return FanOutResult.failed(task.name(), cause.getMessage(), elapsedMs);

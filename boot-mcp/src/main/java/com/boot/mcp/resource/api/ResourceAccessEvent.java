@@ -16,9 +16,7 @@ public record ResourceAccessEvent(
         Instant timestamp
 ) {
     public ResourceAccessEvent {
-        if (timestamp == null) {
-            timestamp = Instant.now();
-        }
+        if (timestamp == null) timestamp = Instant.now();
     }
 
     public static ResourceAccessEvent of(String uri, String callerSubject, String status, long durationMs) {

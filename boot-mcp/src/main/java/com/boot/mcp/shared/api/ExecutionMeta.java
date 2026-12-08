@@ -19,9 +19,7 @@ public record ExecutionMeta(
         traceId = traceId != null ? traceId : "";
         connectorId = connectorId != null ? connectorId : "unknown";
         durationMs = Math.max(0L, durationMs);
-        if (timestamp == null) {
-            timestamp = Instant.now();
-        }
+        if (timestamp == null) timestamp = Instant.now();
     }
 
     public static ExecutionMeta of(String traceId, String connectorId, long durationMs, boolean cached) {

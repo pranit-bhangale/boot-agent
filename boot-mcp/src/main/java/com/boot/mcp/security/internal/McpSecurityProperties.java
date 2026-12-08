@@ -16,18 +16,7 @@ public record McpSecurityProperties(
         @NotBlank @DefaultValue("http://localhost:9000/oauth2/jwks") String jwkSetUri,
         String publicKeyPath
 ) {
-    public McpSecurityProperties {
-        if (expectedAudience == null || expectedAudience.isBlank()) {
-            expectedAudience = "boot-mcp";
-        }
-        if (issuerUri == null || issuerUri.isBlank()) {
-            issuerUri = "http://localhost:9000";
-        }
-        if (jwkSetUri == null || jwkSetUri.isBlank()) {
-            jwkSetUri = issuerUri.replaceAll("/+$", "") + "/oauth2/jwks";
-        }
-    }
-
+    
     public boolean hasPublicKeyPath() {
         return publicKeyPath != null && !publicKeyPath.isBlank();
     }

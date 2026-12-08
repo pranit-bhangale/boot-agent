@@ -47,49 +47,6 @@ class SystemDiagnosticConnector implements CapabilityConnector<DiagnosticQuery, 
         this.fanOutExecutor = fanOutExecutor;
     }
 
-    @Override
-    public ConnectorMetadata metadata() {
-        return METADATA;
-    }
-
-    @Override
-    public Class<DiagnosticQuery> requestType() {
-        return DiagnosticQuery.class;
-    }
-
-    @Override
-    public Class<DiagnosticReport> responseType() {
-        return DiagnosticReport.class;
-    }
-
-    @Override
-    public CompletableFuture<McpEnvelope<DiagnosticReport>> executeAsync(DiagnosticQuery request, CallerContext caller) {
-        DiagnosticQuery effective = request != null
-                ? request
-                : DiagnosticQuery.builder().scope("all").includeParallelProbes(true).build();
-        return this.runner.run(METADATA, effective, caller, q -> q.scope() + ":" + q.includeParallelProbes(), () -> {
-            List<NamedTask<Map<String, Object>>> tasks = buildProbeTasks(effective);
-            List<FanOutResult<Map<String, Object>>> results = this.fanOutExecutor
-                    .fanOut(tasks, Duration.ofSeconds(5))
-                    .join();
-            List<ProbeItem> probes = results.stream()
-                    .map(r -> ProbeItem.builder()
-                            .probeName(r.name())
-                            .status(r.success() ? "UP" : "FAILED")
-                            .details(r.success() ? r.value() : Map.of("error", String.valueOf(r.errorMessage())))
-                            .durationMs(r.durationMs())
-                            .build())
-                    .toList();
-            String threadType = Thread.currentThread().isVirtual() ? "virtual-thread" : "platform-thread";
-            return DiagnosticReport.builder()
-                    .scope(effective.scope())
-                    .callerSubject(caller.subject())
-                    .runtimeThreadType(threadType)
-                    .probes(probes)
-                    .build();
-        });
-    }
-
     private static List<NamedTask<Map<String, Object>>> buildProbeTasks(DiagnosticQuery query) {
         NamedTask<Map<String, Object>> jvmProbe = new NamedTask<>("jvm-runtime", () -> Map.of(
                 "javaVersion", Runtime.version().toString(),
@@ -111,5 +68,47 @@ class SystemDiagnosticConnector implements CapabilityConnector<DiagnosticQuery, 
                 "daemonThreadCount", ManagementFactory.getThreadMXBean().getDaemonThreadCount()
         ));
         return List.of(jvmProbe, memoryProbe, threadProbe);
+    }
+
+    @Override
+    public ConnectorMetadata metadata() {
+        return METADATA;
+    }
+
+    @Override
+    public Class<DiagnosticQuery> requestType() {
+        return DiagnosticQuery.class;
+    }
+
+    @Override
+    public Class<DiagnosticReport> responseType() {
+        return DiagnosticReport.class;
+    }
+
+    @Override
+    public CompletableFuture<McpEnvelope<DiagnosticReport>> executeAsync(DiagnosticQuery request, CallerContext caller) {
+        DiagnosticQuery effective = request != null
+                ? request : DiagnosticQuery.builder().scope("all").includeParallelProbes(true).build();
+        return this.runner.run(METADATA, effective, caller, q -> q.scope() + ":" + q.includeParallelProbes(), () -> {
+            List<NamedTask<Map<String, Object>>> tasks = buildProbeTasks(effective);
+            List<FanOutResult<Map<String, Object>>> results = this.fanOutExecutor
+                    .fanOut(tasks, Duration.ofSeconds(5))
+                    .join();
+            List<ProbeItem> probes = results.stream()
+                    .map(r -> ProbeItem.builder()
+                            .probeName(r.name())
+                            .status(r.success() ? "UP" : "FAILED")
+                            .details(r.success() ? r.value() : Map.of("error", String.valueOf(r.errorMessage())))
+                            .durationMs(r.durationMs())
+                            .build())
+                    .toList();
+            String threadType = Thread.currentThread().isVirtual() ? "virtual-thread" : "platform-thread";
+            return DiagnosticReport.builder()
+                    .scope(effective.scope())
+                    .callerSubject(caller.subject())
+                    .runtimeThreadType(threadType)
+                    .probes(probes)
+                    .build();
+        });
     }
 }

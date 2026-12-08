@@ -27,10 +27,10 @@ class McpAuditListener {
     @Async
     @EventListener
     void onToolExecution(ToolExecutionEvent event) {
-        this.meters.counter("boot.mcp.tool.executions",
+        this.meters.counter(
+                "boot.mcp.tool.executions",
                 "tool", event.toolName(),
-                "status", event.status()
-        ).increment();
+                "status", event.status()).increment();
         log.info("[AUDIT] [TOOL] tool={}, connector={}, caller={}, status={}, durationMs={}",
                 event.toolName(), event.connectorId(), event.callerSubject(), event.status(), event.durationMs());
     }
@@ -38,9 +38,9 @@ class McpAuditListener {
     @Async
     @EventListener
     void onResourceAccess(ResourceAccessEvent event) {
-        this.meters.counter("boot.mcp.resource.reads",
-                "status", event.status()
-        ).increment();
+        this.meters.counter(
+                "boot.mcp.resource.reads",
+                "status", event.status()).increment();
         log.info("[AUDIT] [RESOURCE] uri={}, caller={}, status={}, durationMs={}",
                 event.uri(), event.callerSubject(), event.status(), event.durationMs());
     }
@@ -48,19 +48,19 @@ class McpAuditListener {
     @Async
     @EventListener
     void onPromptRender(PromptRenderEvent event) {
-        this.meters.counter("boot.mcp.prompt.renders",
-                "prompt", event.promptName()
-        ).increment();
+        this.meters.counter(
+                "boot.mcp.prompt.renders",
+                "prompt", event.promptName()).increment();
         log.info("[AUDIT] [PROMPT] prompt={}, caller={}", event.promptName(), event.callerSubject());
     }
 
     @Async
     @EventListener
     void onSecurityEvent(SecurityAuditEvent event) {
-        this.meters.counter("boot.mcp.security.events",
+        this.meters.counter(
+                "boot.mcp.security.events",
                 "action", event.action(),
-                "outcome", event.outcome()
-        ).increment();
+                "outcome", event.outcome()).increment();
         log.info("[AUDIT] [SECURITY] subject={}, clientId={}, action={}, outcome={}, detail={}",
                 event.subject(), event.clientId(), event.action(), event.outcome(), event.detail());
     }

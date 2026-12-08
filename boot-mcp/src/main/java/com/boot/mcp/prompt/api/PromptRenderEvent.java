@@ -14,9 +14,7 @@ public record PromptRenderEvent(
         Instant timestamp
 ) {
     public PromptRenderEvent {
-        if (timestamp == null) {
-            timestamp = Instant.now();
-        }
+        if (timestamp == null) timestamp = Instant.now();
     }
 
     public static PromptRenderEvent of(String promptName, String callerSubject) {

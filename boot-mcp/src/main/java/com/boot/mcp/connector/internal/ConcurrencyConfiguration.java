@@ -1,13 +1,12 @@
 package com.boot.mcp.connector.internal;
 
+import com.boot.mcp.connector.api.ConnectorProperties;
 import io.micrometer.context.ContextExecutorService;
 import io.micrometer.context.ContextSnapshotFactory;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.security.concurrent.DelegatingSecurityContextExecutorService;
-
-import com.boot.mcp.connector.api.ConnectorProperties;
 
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -18,7 +17,7 @@ import java.util.concurrent.Executors;
  */
 @Configuration
 @EnableConfigurationProperties(ConnectorProperties.class)
-class VirtualThreadExecutorConfig {
+class ConcurrencyConfiguration {
 
     @Bean(name = "mcpVirtualExecutor", destroyMethod = "close")
     ExecutorService mcpVirtualExecutor() {

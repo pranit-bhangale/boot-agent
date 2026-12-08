@@ -14,10 +14,7 @@ import java.util.function.Supplier;
 public interface ResilientConnectorRunner {
 
     <REQ, RES> CompletableFuture<McpEnvelope<RES>> run(
-            ConnectorMetadata metadata,
-            REQ request,
-            CallerContext caller,
-            Function<REQ, String> cacheKeyBuilder,
-            Supplier<RES> action
+            ConnectorMetadata metadata, REQ request, CallerContext caller,
+            Function<REQ, String> cacheKeyBuilder, Supplier<RES> action
     );
 }

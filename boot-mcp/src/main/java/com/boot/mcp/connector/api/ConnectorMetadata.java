@@ -18,18 +18,14 @@ public record ConnectorMetadata(
         Duration timeout,
         boolean cacheable
 ) {
+    public ConnectorMetadata {
+        if (timeout == null || timeout.isNegative() || timeout.isZero()) timeout = Duration.ofSeconds(15);
+        if (riskLevel == null) riskLevel = RiskLevel.STANDARD;
+    }
+
     public enum RiskLevel {
         READ_ONLY,
         STANDARD,
         ELEVATED
-    }
-
-    public ConnectorMetadata {
-        if (timeout == null || timeout.isNegative() || timeout.isZero()) {
-            timeout = Duration.ofSeconds(15);
-        }
-        if (riskLevel == null) {
-            riskLevel = RiskLevel.STANDARD;
-        }
     }
 }

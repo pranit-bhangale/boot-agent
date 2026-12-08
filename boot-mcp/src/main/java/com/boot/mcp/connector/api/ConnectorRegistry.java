@@ -10,8 +10,7 @@ public interface ConnectorRegistry {
 
     Optional<CapabilityConnector<?, ?>> findCapability(String id);
 
-    <REQ, RES> Optional<CapabilityConnector<REQ, RES>> findCapability(
-            String id, Class<REQ> reqType, Class<RES> resType);
+    <REQ, RES> Optional<CapabilityConnector<REQ, RES>> findCapability(String id, Class<REQ> reqType, Class<RES> resType);
 
     Optional<ResourceConnector<?, ?>> findResource(String id);
 

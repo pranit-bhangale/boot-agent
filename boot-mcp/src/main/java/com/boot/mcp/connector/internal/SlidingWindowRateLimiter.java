@@ -43,9 +43,7 @@ class SlidingWindowRateLimiter {
                 while (!this.timestamps.isEmpty() && this.timestamps.peekFirst() < cutoff) {
                     this.timestamps.pollFirst();
                 }
-                if (this.timestamps.size() >= maxRequests) {
-                    return false;
-                }
+                if (this.timestamps.size() >= maxRequests) return false;
                 this.timestamps.addLast(now);
                 return true;
             } finally {

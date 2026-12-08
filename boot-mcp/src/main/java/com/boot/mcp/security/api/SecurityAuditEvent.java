@@ -17,9 +17,7 @@ public record SecurityAuditEvent(
         Instant timestamp
 ) {
     public SecurityAuditEvent {
-        if (timestamp == null) {
-            timestamp = Instant.now();
-        }
+        if (timestamp == null) timestamp = Instant.now();
     }
 
     public static SecurityAuditEvent of(String subject, String clientId, String action, String outcome, String detail) {

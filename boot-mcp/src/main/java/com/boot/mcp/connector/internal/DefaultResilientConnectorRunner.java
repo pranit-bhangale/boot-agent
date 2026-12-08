@@ -44,19 +44,27 @@ class DefaultResilientConnectorRunner implements ResilientConnectorRunner {
         this.cache = new TtlCache<>(properties.cacheTtl());
     }
 
+    private static int countOf(Object data) {
+        if (data instanceof Collection<?> col) return col.size();
+        return 1;
+    }
+
+    private static String currentTraceId() {
+        Span span = Span.current();
+        return span != null && span.getSpanContext().isValid()
+                ? span.getSpanContext().getTraceId()
+                : "";
+    }
+
     @Override
     @SuppressWarnings("unchecked")
     public <REQ, RES> CompletableFuture<McpEnvelope<RES>> run(
-            ConnectorMetadata metadata,
-            REQ request,
-            CallerContext caller,
-            Function<REQ, String> cacheKeyBuilder,
-            Supplier<RES> action
+            ConnectorMetadata metadata, REQ request, CallerContext caller,
+            Function<REQ, String> cacheKeyBuilder, Supplier<RES> action
     ) {
         long startNanos = System.nanoTime();
         String traceId = currentTraceId();
         String rateKey = caller.subject() + ":" + metadata.id();
-
         if (!this.rateLimiter.tryAcquire(rateKey)) {
             ExecutionMeta meta = ExecutionMeta.of(traceId, metadata.id(), 0L, false);
             return CompletableFuture.completedFuture(
@@ -90,29 +98,12 @@ class DefaultResilientConnectorRunner implements ResilientConnectorRunner {
                         log.warn("[CONNECTOR] [FAILED] id={}, traceId={}, error={}",
                                 metadata.id(), traceId, cause.getMessage());
                         String msg = (cause instanceof ConnectorException ce)
-                                ? ce.getMessage()
-                                : "Connector execution failed or timed out.";
+                                ? ce.getMessage() : "Connector execution failed or timed out.";
                         return McpEnvelope.error(metadata.id(), msg, meta);
                     }
-                    if (data == null) {
-                        return McpEnvelope.notAvailable(metadata.id(), "No data returned.", meta);
-                    }
-                    if (cacheKey != null) {
-                        this.cache.put(cacheKey, data);
-                    }
+                    if (data == null) return McpEnvelope.notAvailable(metadata.id(), "No data returned.", meta);
+                    if (cacheKey != null) this.cache.put(cacheKey, data);
                     return McpEnvelope.success(metadata.id(), countOf(data), data, meta);
                 });
-    }
-
-    private static int countOf(Object data) {
-        if (data instanceof Collection<?> col) return col.size();
-        return 1;
-    }
-
-    private static String currentTraceId() {
-        Span span = Span.current();
-        return span != null && span.getSpanContext().isValid()
-                ? span.getSpanContext().getTraceId()
-                : "";
     }
 }

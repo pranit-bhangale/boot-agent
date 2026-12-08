@@ -17,9 +17,7 @@ public record ToolExecutionEvent(
         Instant timestamp
 ) {
     public ToolExecutionEvent {
-        if (timestamp == null) {
-            timestamp = Instant.now();
-        }
+        if (timestamp == null) timestamp = Instant.now();
     }
 
     public static ToolExecutionEvent of(

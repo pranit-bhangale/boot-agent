@@ -1,15 +1,13 @@
 server:
   shutdown: graceful
-  forward-headers-strategy: framework
   max-http-request-header-size: 8KB
   compression:
     enabled: true
     min-response-size: 1KB
-  error:
-    include-message: never
-    include-stacktrace: never
-    include-binding-errors: never
-
+  request:
+    header:
+      forwarded:
+        strategy: framework
 spring:
   application:
     name: boot-mcp
@@ -25,7 +23,7 @@ spring:
   jackson:
     default-property-inclusion: non_null
   http:
-    client:
+    clients:
       connect-timeout: 10s
       read-timeout: 30s
   ai:
@@ -46,6 +44,11 @@ spring:
           resource: true
           prompt: true
           completion: true
+  web:
+    error:
+      include-binding-errors: never
+      include-stacktrace: never
+      include-message: never
 
 info:
   app:

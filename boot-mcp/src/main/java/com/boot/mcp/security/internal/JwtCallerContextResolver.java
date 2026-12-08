@@ -19,24 +19,25 @@ import java.util.Set;
 @Component
 class JwtCallerContextResolver implements CallerContextResolver {
 
+    private static String firstNonBlank(String... candidates) {
+        for (String c : candidates) {
+            if (c != null && !c.isBlank()) return c;
+        }
+        return "unknown";
+    }
+
     @Override
     public CallerContext resolveCurrent() {
         Authentication auth = SecurityContextHolder.getContext().getAuthentication();
-        if (auth == null || !auth.isAuthenticated()) {
-            return CallerContext.ANONYMOUS;
-        }
+        if (auth == null || !auth.isAuthenticated()) return CallerContext.ANONYMOUS;
         Set<String> scopes = new LinkedHashSet<>();
         Set<String> roles = new LinkedHashSet<>();
         for (GrantedAuthority authority : auth.getAuthorities()) {
             String value = authority.getAuthority();
             if (value == null) continue;
-            if (value.startsWith("SCOPE_")) {
-                scopes.add(value);
-            } else if (value.startsWith("ROLE_")) {
-                roles.add(value);
-            } else {
-                scopes.add(value);
-            }
+            if (value.startsWith("SCOPE_")) scopes.add(value);
+            else if (value.startsWith("ROLE_")) roles.add(value);
+            else scopes.add(value);
         }
         String subject = auth.getName();
         String clientId = "unknown";
@@ -61,12 +62,5 @@ class JwtCallerContextResolver implements CallerContextResolver {
                 .roles(roles)
                 .authenticated(true)
                 .build();
-    }
-
-    private static String firstNonBlank(String... candidates) {
-        for (String c : candidates) {
-            if (c != null && !c.isBlank()) return c;
-        }
-        return "unknown";
     }
 }

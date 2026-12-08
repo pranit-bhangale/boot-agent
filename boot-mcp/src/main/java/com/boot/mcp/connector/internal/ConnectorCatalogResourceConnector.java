@@ -47,7 +47,8 @@ class ConnectorCatalogResourceConnector implements ResourceConnector<String, Lis
     public CompletableFuture<McpEnvelope<List<ConnectorMetadata>>> fetchAsync(String filterCategory, CallerContext caller) {
         List<ConnectorMetadata> all = this.capabilityConnectors.stream()
                 .map(CapabilityConnector::metadata)
-                .filter(meta -> filterCategory == null || filterCategory.isBlank()
+                .filter(meta -> filterCategory == null
+                        || filterCategory.isBlank()
                         || meta.category().equalsIgnoreCase(filterCategory.trim()))
                 .toList();
         ExecutionMeta execMeta = ExecutionMeta.of("", id(), 0L, false);
