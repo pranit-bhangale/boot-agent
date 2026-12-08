@@ -17,7 +17,7 @@ import org.springframework.security.web.SecurityFilterChain;
 
 /**
  * Configures local HTTP security and a headless {@link AuthorizedClientServiceOAuth2AuthorizedClientManager}
- * that works from Shell commands, startup initialization, and virtual threads without a Servlet request.
+ * that works at startup initialization and virtual threads without a Servlet request.
  */
 @Configuration
 @EnableWebSecurity

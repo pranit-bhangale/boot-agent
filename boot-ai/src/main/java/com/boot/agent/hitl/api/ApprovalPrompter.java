@@ -4,7 +4,7 @@ import java.util.concurrent.CompletableFuture;
 
 /**
  * SPI for prompting a human operator to approve or deny a pending tool call.
- * Implemented by the Spring Shell console prompter (or test/web prompters).
+ * Implementations may be web-based, terminal-based, or IDE-integrated.
  */
 public interface ApprovalPrompter {
 

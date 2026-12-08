@@ -12,7 +12,7 @@ import org.springframework.web.bind.annotation.RestController;
 import reactor.core.publisher.Flux;
 
 /**
- * Optional REST &amp; SSE chat endpoint running alongside Spring Shell when WebMVC is active.
+ * Optional REST &amp; SSE chat endpoint running alongside WebMVC.
  */
 @RestController
 @RequestMapping("/api/v1/chat")

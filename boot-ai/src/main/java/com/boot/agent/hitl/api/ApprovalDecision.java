@@ -23,7 +23,7 @@ public record ApprovalDecision(
         return ApprovalDecision.builder()
                 .approved(true)
                 .allowForSession(true)
-                .reason("Approved for current shell session.")
+                .reason("Approved for current session.")
                 .build();
     }
 

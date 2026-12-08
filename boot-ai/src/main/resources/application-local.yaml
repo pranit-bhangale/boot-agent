@@ -26,10 +26,10 @@ spring:
             token-uri: ${OAUTH2_TOKEN_URI:http://localhost:9000/oauth2/token}
   ai:
     openai:
-      api-key: ${CHAT_KEY:not-configured}
-      base-url: ${CHAT_BASE_URL:https://api.openai.com}
+      api-key: ${CHAT_KEY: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}
+      base-url: ${CHAT_BASE_URL:https://integrate.api.nvidia.com/v1}
       chat:
-        model: ${CHAT_MODEL:gpt-4o-mini}
+        model: ${CHAT_MODEL:nvidia/nemotron-3.5-lightning-30b-a3b}
         temperature: 0.2
         max-completion-tokens: 2048
     mcp:

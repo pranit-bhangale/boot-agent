@@ -6,10 +6,10 @@ import org.springframework.scheduling.annotation.EnableAsync;
 
 @EnableAsync
 @SpringBootApplication
-public class ClientAgentApplication {
+public class BootAgent {
 
-	public static void main(String[] args) {
-		SpringApplication.run(ClientAgentApplication.class, args);
-	}
+    static void main(String[] args) {
+        SpringApplication.run(BootAgent.class, args);
+    }
 
 }
