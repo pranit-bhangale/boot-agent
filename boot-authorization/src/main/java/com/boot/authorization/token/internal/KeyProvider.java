@@ -5,7 +5,7 @@ import com.nimbusds.jose.jwk.RSAKey;
 /**
  * Strategy interface for supplying the RSA signing keypair used by {@code boot-authorization}.
  */
-interface RsaKeyProvider {
+interface KeyProvider {
 
     RSAKey resolveSigningKey();
 }

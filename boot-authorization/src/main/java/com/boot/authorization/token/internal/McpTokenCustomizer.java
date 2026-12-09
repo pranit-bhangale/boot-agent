@@ -1,8 +1,10 @@
 package com.boot.authorization.token.internal;
 
 import com.boot.authorization.client.api.ClientCatalogPort;
+import com.boot.authorization.client.api.RegisteredClientDescriptor;
 import com.boot.authorization.shared.api.AuthServerProperties;
 import com.boot.authorization.token.api.TokenIssuedEvent;
+import lombok.RequiredArgsConstructor;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.security.oauth2.server.authorization.OAuth2TokenType;
 import org.springframework.security.oauth2.server.authorization.token.JwtEncodingContext;
@@ -17,21 +19,12 @@ import java.util.Objects;
  * and publishes a {@link TokenIssuedEvent} for asynchronous auditing.
  */
 @Component
-class McpJwtTokenCustomizer implements OAuth2TokenCustomizer<JwtEncodingContext> {
+@RequiredArgsConstructor
+class McpTokenCustomizer implements OAuth2TokenCustomizer<JwtEncodingContext> {
 
     private final AuthServerProperties properties;
     private final ClientCatalogPort clientCatalog;
     private final ApplicationEventPublisher events;
-
-    McpJwtTokenCustomizer(
-            AuthServerProperties properties,
-            ClientCatalogPort clientCatalog,
-            ApplicationEventPublisher events
-    ) {
-        this.properties = properties;
-        this.clientCatalog = clientCatalog;
-        this.events = events;
-    }
 
     @Override
     public void customize(JwtEncodingContext context) {
@@ -39,7 +32,8 @@ class McpJwtTokenCustomizer implements OAuth2TokenCustomizer<JwtEncodingContext>
         String clientId = context.getRegisteredClient().getClientId();
         var descriptorOpt = this.clientCatalog.findByClientId(clientId);
         List<String> audiences = descriptorOpt
-                .map(d -> d.audiences().isEmpty() ? List.of(this.properties.audience()) : d.audiences())
+                .filter(d -> !d.audiences().isEmpty())
+                .map(RegisteredClientDescriptor::audiences)
                 .orElseGet(() -> List.of(this.properties.audience()));
         context.getClaims().audience(audiences);
         context.getClaims().claim("azp", clientId);

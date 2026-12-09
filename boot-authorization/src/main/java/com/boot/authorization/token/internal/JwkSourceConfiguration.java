@@ -14,10 +14,10 @@ import org.springframework.security.oauth2.jwt.JwtDecoder;
  * Provides the cached RS256 {@link JWKSource} used to sign JWTs and expose {@code /oauth2/jwks}.
  */
 @Configuration
-class RsaJwkSourceConfiguration {
+class JwkSourceConfiguration {
 
     @Bean
-    JWKSource<SecurityContext> jwkSource(RsaKeyProvider keyProvider) {
+    JWKSource<SecurityContext> jwkSource(KeyProvider keyProvider) {
         RSAKey rsaKey = keyProvider.resolveSigningKey();
         return new ImmutableJWKSet<>(new JWKSet(rsaKey));
     }

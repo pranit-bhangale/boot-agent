@@ -12,7 +12,7 @@ import java.security.interfaces.RSAPublicKey;
 import java.util.concurrent.atomic.AtomicReference;
 
 /**
- * Production {@link RsaKeyProvider} supporting:
+ * Production {@link KeyProvider} supporting:
  * <ol>
  *     <li>{@code .pem} file or {@code classpath:} paths ({@code boot.auth.jwk.public-key-path} / {@code private-key-path})</li>
  *     <li>Inline PEM content ({@code boot.auth.jwk.public-key-pem} / {@code private-key-pem})</li>
@@ -22,21 +22,19 @@ import java.util.concurrent.atomic.AtomicReference;
  */
 @Slf4j
 @Component
-class ConfigurableRsaKeyProvider implements RsaKeyProvider {
+class ConfigurableKeyProvider implements KeyProvider {
 
     private final AuthServerProperties properties;
     private final AtomicReference<RSAKey> cachedKey = new AtomicReference<>();
 
-    ConfigurableRsaKeyProvider(AuthServerProperties properties) {
+    ConfigurableKeyProvider(AuthServerProperties properties) {
         this.properties = properties;
     }
 
     @Override
     public RSAKey resolveSigningKey() {
         RSAKey existing = this.cachedKey.get();
-        if (existing != null) {
-            return existing;
-        }
+        if (existing != null) return existing;
         RSAKey loaded = loadOrGenerateKey();
         this.cachedKey.compareAndSet(null, loaded);
         return this.cachedKey.get();
@@ -67,8 +65,7 @@ class ConfigurableRsaKeyProvider implements RsaKeyProvider {
             }
         }
         if (jwk != null && !jwk.allowEphemeral()) {
-            throw new IllegalStateException(
-                    "No RSA signing keys configured under boot.auth.jwk and ephemeral key generation is disabled.");
+            throw new IllegalStateException("No RSA signing keys configured under boot.auth.jwk and ephemeral key generation is disabled.");
         }
         String keyId = jwk != null ? jwk.keyId() : "boot-auth-rsa-ephemeral";
         log.warn("[AUTH-JWK] [EPHEMERAL] No .pem key paths configured under boot.auth.jwk; generating ephemeral RSA-2048 keypair.");

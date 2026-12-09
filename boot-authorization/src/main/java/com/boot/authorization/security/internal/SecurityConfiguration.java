@@ -41,7 +41,10 @@ class SecurityConfiguration {
     SecurityFilterChain defaultSecurityFilterChain(HttpSecurity http) {
         return http
                 .authorizeHttpRequests(auth -> auth
-                        .requestMatchers(URLS).permitAll().anyRequest().authenticated())
+                        .requestMatchers(URLS)
+                        .permitAll()
+                        .anyRequest()
+                        .authenticated())
                 .httpBasic(Customizer.withDefaults())
                 .build();
     }
