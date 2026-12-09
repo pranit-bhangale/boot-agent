@@ -1,24 +1,14 @@
 package com.boot.analytics.query.internal;
 
 import com.boot.analytics.query.api.HttpQuery;
-import com.boot.analytics.shared.api.AnalyticsScopes;
-import com.boot.analytics.shared.api.AnalyticsSummary;
-import com.boot.analytics.shared.api.ConversationTraceView;
-import com.boot.analytics.shared.api.LogsQueryRequest;
-import com.boot.analytics.shared.api.LogsQueryResponse;
-import com.boot.analytics.shared.api.SpanLogsQueryRequest;
-import com.boot.analytics.shared.api.SpanLogsQueryResponse;
+import com.boot.analytics.shared.api.*;
 import com.boot.analytics.storage.api.TraceStoragePort;
 import jakarta.validation.Valid;
+import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
-import org.springframework.web.bind.annotation.GetMapping;
-import org.springframework.web.bind.annotation.PathVariable;
-import org.springframework.web.bind.annotation.RequestBody;
-import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RequestParam;
-import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.bind.annotation.*;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.time.Instant;
@@ -31,14 +21,29 @@ import java.util.regex.Pattern;
 @RestController
 @RequestMapping("/api/v1/analytics")
 @PreAuthorize("hasAuthority('" + AnalyticsScopes.ANALYTICS_READ + "')")
+@RequiredArgsConstructor
 class AnalyticsQueryController {
 
     private static final Pattern SAFE_ID = Pattern.compile("^[a-zA-Z0-9._-]{1,64}$");
 
     private final TraceStoragePort storage;
 
-    AnalyticsQueryController(TraceStoragePort storage) {
-        this.storage = storage;
+    private static void validateRequiredId(String value, String fieldName) {
+        if (value == null || !SAFE_ID.matcher(value).matches()) {
+            throw new IllegalArgumentException("Invalid " + fieldName + " format.");
+        }
+    }
+
+    private static void validateIdIfPresent(String value, String fieldName) {
+        if (value != null && !value.isBlank() && !SAFE_ID.matcher(value.trim()).matches()) {
+            throw new IllegalArgumentException("Invalid " + fieldName + " format.");
+        }
+    }
+
+    private static void validateTimeRange(Instant from, Instant to) {
+        if (from != null && to != null && from.isAfter(to)) {
+            throw new IllegalArgumentException("'from' must not be after 'to'.");
+        }
     }
 
     @GetMapping("/summary")
@@ -85,23 +90,5 @@ class AnalyticsQueryController {
         validateIdIfPresent(effective.traceId(), "traceId");
         validateTimeRange(effective.from(), effective.to());
         return ResponseEntity.ok(this.storage.querySpanLogs(effective));
-    }
-
-    private static void validateRequiredId(String value, String fieldName) {
-        if (value == null || !SAFE_ID.matcher(value).matches()) {
-            throw new IllegalArgumentException("Invalid " + fieldName + " format.");
-        }
-    }
-
-    private static void validateIdIfPresent(String value, String fieldName) {
-        if (value != null && !value.isBlank() && !SAFE_ID.matcher(value.trim()).matches()) {
-            throw new IllegalArgumentException("Invalid " + fieldName + " format.");
-        }
-    }
-
-    private static void validateTimeRange(Instant from, Instant to) {
-        if (from != null && to != null && from.isAfter(to)) {
-            throw new IllegalArgumentException("'from' must not be after 'to'.");
-        }
     }
 }
