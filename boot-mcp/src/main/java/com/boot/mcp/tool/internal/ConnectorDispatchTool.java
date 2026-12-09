@@ -6,15 +6,12 @@ import com.boot.mcp.connector.api.ConnectorMetadata.RiskLevel;
 import com.boot.mcp.connector.api.ConnectorRegistry;
 import com.boot.mcp.security.api.CallerContext;
 import com.boot.mcp.security.api.CallerContextResolver;
-import com.boot.mcp.shared.api.ConnectorException;
+import com.boot.mcp.shared.api.*;
 import com.boot.mcp.shared.api.ConnectorException.ErrorCode;
-import com.boot.mcp.shared.api.ExecutionMeta;
-import com.boot.mcp.shared.api.JsonSupport;
-import com.boot.mcp.shared.api.McpEnvelope;
-import com.boot.mcp.shared.api.McpScopes;
 import com.boot.mcp.tool.api.ToolExecutionEvent;
 import jakarta.validation.ConstraintViolation;
 import jakarta.validation.Validator;
+import lombok.RequiredArgsConstructor;
 import org.springframework.ai.mcp.annotation.McpTool;
 import org.springframework.ai.mcp.annotation.McpTool.McpAnnotations;
 import org.springframework.ai.mcp.annotation.McpToolParam;
@@ -33,23 +30,39 @@ import java.util.stream.Collectors;
  * invocation of any registered {@link CapabilityConnector} by ID and typed JSON payload.
  */
 @Component
-class ConnectorDispatchTools {
+@RequiredArgsConstructor
+class ConnectorDispatchTool {
 
     private final ConnectorRegistry registry;
     private final CallerContextResolver callerResolver;
     private final ApplicationEventPublisher events;
     private final Validator validator;
 
-    ConnectorDispatchTools(
-            ConnectorRegistry registry,
-            CallerContextResolver callerResolver,
-            ApplicationEventPublisher events,
+    private static <REQ, RES> McpEnvelope<RES> executeUntyped(
+            CapabilityConnector<REQ, RES> connector,
+            Map<String, Object> rawArgs,
+            CallerContext caller,
             Validator validator
     ) {
-        this.registry = registry;
-        this.callerResolver = callerResolver;
-        this.events = events;
-        this.validator = validator;
+        REQ typedRequest;
+        try {
+            typedRequest = JsonSupport.mapper().convertValue(rawArgs, connector.requestType());
+        } catch (IllegalArgumentException ex) {
+            throw new ConnectorException(
+                    ErrorCode.VALIDATION_FAILED, connector.metadata().id(),
+                    "Invalid arguments for connector " + connector.metadata().id(), ex
+            );
+        }
+        if (typedRequest != null) {
+            Set<ConstraintViolation<REQ>> violations = validator.validate(typedRequest);
+            if (!violations.isEmpty()) {
+                String details = violations.stream()
+                        .map(v -> v.getPropertyPath() + ": " + v.getMessage())
+                        .collect(Collectors.joining("; "));
+                throw new ConnectorException(ErrorCode.VALIDATION_FAILED, connector.metadata().id(), details);
+            }
+        }
+        return connector.executeAsync(typedRequest, caller).join();
     }
 
     @PreAuthorize("hasAuthority('" + McpScopes.TOOLS_READ + "')")
@@ -69,7 +82,8 @@ class ConnectorDispatchTools {
             @McpToolParam(description = "Optional category filter", required = false) String category
     ) {
         CallerContext caller = this.callerResolver.resolveCurrent();
-        List<ConnectorMetadata> items = this.registry.listCapabilities().stream()
+        List<ConnectorMetadata> items = this.registry.listCapabilities()
+                .stream()
                 .filter(m -> category == null || category.isBlank() || m.category().equalsIgnoreCase(category.trim()))
                 .toList();
         this.events.publishEvent(ToolExecutionEvent.of("list-connectors", "registry", caller.subject(), "SUCCESS", 0L));
@@ -116,34 +130,5 @@ class ConnectorDispatchTools {
                 "invoke-connector", connectorId, caller.subject(), envelope.status().name(), durationMs
         ));
         return JsonSupport.toJson(envelope);
-    }
-
-    private static <REQ, RES> McpEnvelope<RES> executeUntyped(
-            CapabilityConnector<REQ, RES> connector,
-            Map<String, Object> rawArgs,
-            CallerContext caller,
-            Validator validator
-    ) {
-        REQ typedRequest;
-        try {
-            typedRequest = JsonSupport.mapper().convertValue(rawArgs, connector.requestType());
-        } catch (IllegalArgumentException ex) {
-            throw new ConnectorException(
-                    ErrorCode.VALIDATION_FAILED,
-                    connector.metadata().id(),
-                    "Invalid arguments for connector " + connector.metadata().id(),
-                    ex
-            );
-        }
-        if (typedRequest != null) {
-            Set<ConstraintViolation<REQ>> violations = validator.validate(typedRequest);
-            if (!violations.isEmpty()) {
-                String details = violations.stream()
-                        .map(v -> v.getPropertyPath() + ": " + v.getMessage())
-                        .collect(Collectors.joining("; "));
-                throw new ConnectorException(ErrorCode.VALIDATION_FAILED, connector.metadata().id(), details);
-            }
-        }
-        return connector.executeAsync(typedRequest, caller).join();
     }
 }

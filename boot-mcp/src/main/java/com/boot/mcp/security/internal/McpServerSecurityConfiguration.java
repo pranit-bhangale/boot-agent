@@ -40,13 +40,13 @@ class McpServerSecurityConfiguration {
                 .csrf(AbstractHttpConfigurer::disable)
                 .sessionManagement(sm -> sm.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .authorizeHttpRequests(auth -> auth
-                        .requestMatchers("/actuator/health/**", "/actuator/info").permitAll()
-                        .requestMatchers("/mcp", "/mcp/**", "/sse", "/mcp/message").authenticated()
-                        .anyRequest().authenticated()
-                )
+                        .requestMatchers("/actuator/health/**", "/actuator/info")
+                        .permitAll()
+                        .requestMatchers("/mcp", "/mcp/**", "/sse", "/mcp/message")
+                        .authenticated()
+                        .anyRequest().authenticated())
                 .oauth2ResourceServer(oauth2 -> oauth2
-                        .jwt(jwt -> jwt.jwtAuthenticationConverter(jwtAuthenticationConverter()))
-                )
+                        .jwt(jwt -> jwt.jwtAuthenticationConverter(jwtAuthenticationConverter())))
                 .build();
     }
 
@@ -54,7 +54,7 @@ class McpServerSecurityConfiguration {
     @ConditionalOnMissingBean
     JwtDecoder mcpJwtDecoder(McpSecurityProperties properties) {
         NimbusJwtDecoder decoder = properties.hasPublicKeyPath()
-                ? NimbusJwtDecoder.withPublicKey(PublicPemKeyLoader.loadPublicKey(properties.publicKeyPath())).build()
+                ? NimbusJwtDecoder.withPublicKey(KeyLoader.loadPublicKey(properties.publicKeyPath())).build()
                 : NimbusJwtDecoder.withJwkSetUri(properties.jwkSetUri()).build();
         OAuth2TokenValidator<Jwt> validator = new DelegatingOAuth2TokenValidator<>(
                 JwtValidators.createDefaultWithIssuer(properties.issuerUri()),

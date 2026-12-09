@@ -22,13 +22,13 @@ import org.springframework.stereotype.Component;
  * Strongly-typed {@code @McpTool} adapter for runtime system diagnostics.
  */
 @Component
-class SystemDiagnosticTools {
+class SystemDiagnosticTool {
 
     private final ConnectorRegistry connectorRegistry;
     private final CallerContextResolver callerResolver;
     private final ApplicationEventPublisher events;
 
-    SystemDiagnosticTools(
+    SystemDiagnosticTool(
             ConnectorRegistry connectorRegistry,
             CallerContextResolver callerResolver,
             ApplicationEventPublisher events

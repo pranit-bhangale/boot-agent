@@ -51,9 +51,7 @@ class DefaultResilientConnectorRunner implements ResilientConnectorRunner {
 
     private static String currentTraceId() {
         Span span = Span.current();
-        return span != null && span.getSpanContext().isValid()
-                ? span.getSpanContext().getTraceId()
-                : "";
+        return span != null && span.getSpanContext().isValid() ? span.getSpanContext().getTraceId() : "";
     }
 
     @Override

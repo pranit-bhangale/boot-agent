@@ -57,7 +57,9 @@ class DefaultConnectorRegistry implements ConnectorRegistry {
 
     @Override
     public List<ConnectorMetadata> listCapabilities() {
-        return this.snapshot.get().capabilities().values()
+        return this.snapshot.get()
+                .capabilities()
+                .values()
                 .stream()
                 .map(CapabilityConnector::metadata)
                 .toList();

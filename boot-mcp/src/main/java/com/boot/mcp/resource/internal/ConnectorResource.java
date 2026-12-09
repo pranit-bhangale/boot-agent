@@ -1,5 +1,6 @@
 package com.boot.mcp.resource.internal;
 
+import com.boot.mcp.connector.api.CapabilityConnector;
 import com.boot.mcp.connector.api.ConnectorMetadata;
 import com.boot.mcp.connector.api.ConnectorRegistry;
 import com.boot.mcp.connector.api.ResourceConnector;
@@ -12,6 +13,7 @@ import com.boot.mcp.shared.api.McpEnvelope;
 import com.boot.mcp.shared.api.McpScopes;
 import io.modelcontextprotocol.spec.McpSchema.ReadResourceResult;
 import io.modelcontextprotocol.spec.McpSchema.TextResourceContents;
+import lombok.RequiredArgsConstructor;
 import org.springframework.ai.mcp.annotation.McpResource;
 import org.springframework.ai.mcp.annotation.context.McpSyncRequestContext;
 import org.springframework.context.ApplicationEventPublisher;
@@ -25,7 +27,8 @@ import java.util.regex.Pattern;
  * Exposes static and URI-templated MCP resources backed by {@link ResourceConnector}s and {@link ConnectorRegistry}.
  */
 @Component
-class ConnectorResources {
+@RequiredArgsConstructor
+class ConnectorResource {
 
     private static final Pattern SAFE_ID_PATTERN = Pattern.compile("^[a-zA-Z0-9._-]{1,64}$");
 
@@ -33,14 +36,11 @@ class ConnectorResources {
     private final CallerContextResolver callerResolver;
     private final ApplicationEventPublisher events;
 
-    ConnectorResources(
-            ConnectorRegistry registry,
-            CallerContextResolver callerResolver,
-            ApplicationEventPublisher events
-    ) {
-        this.registry = registry;
-        this.callerResolver = callerResolver;
-        this.events = events;
+    private static ReadResourceResult jsonResourceResult(String uri, McpEnvelope<?> envelope) {
+        TextResourceContents contents = TextResourceContents.builder(uri, JsonSupport.toJson(envelope))
+                .mimeType("application/json")
+                .build();
+        return ReadResourceResult.builder(List.of(contents)).build();
     }
 
     @PreAuthorize("hasAuthority('" + McpScopes.RESOURCES_READ + "')")
@@ -55,7 +55,7 @@ class ConnectorResources {
         long start = System.currentTimeMillis();
         CallerContext caller = this.callerResolver.resolveCurrent();
         if (context != null) context.debug("Reading connector catalog for caller=" + caller.subject());
-        
+
         @SuppressWarnings("unchecked")
         ResourceConnector<String, List<ConnectorMetadata>> connector =
                 (ResourceConnector<String, List<ConnectorMetadata>>) this.registry
@@ -90,7 +90,7 @@ class ConnectorResources {
 
         String uri = "boot://connector/" + connectorId + "/metadata";
         ConnectorMetadata metadata = this.registry.findCapability(connectorId)
-                .map(c -> c.metadata())
+                .map(CapabilityConnector::metadata)
                 .orElseThrow(() -> new IllegalArgumentException("Connector not found: " + connectorId));
 
         McpEnvelope<ConnectorMetadata> envelope = McpEnvelope.success(
@@ -99,12 +99,5 @@ class ConnectorResources {
         long durationMs = System.currentTimeMillis() - start;
         this.events.publishEvent(ResourceAccessEvent.of(uri, caller.subject(), "SUCCESS", durationMs));
         return jsonResourceResult(uri, envelope);
-    }
-
-    private static ReadResourceResult jsonResourceResult(String uri, McpEnvelope<?> envelope) {
-        TextResourceContents contents = TextResourceContents.builder(uri, JsonSupport.toJson(envelope))
-                .mimeType("application/json")
-                .build();
-        return ReadResourceResult.builder(List.of(contents)).build();
     }
 }

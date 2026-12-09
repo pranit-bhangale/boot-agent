@@ -10,6 +10,7 @@ import io.modelcontextprotocol.spec.McpSchema.GetPromptResult;
 import io.modelcontextprotocol.spec.McpSchema.PromptMessage;
 import io.modelcontextprotocol.spec.McpSchema.Role;
 import io.modelcontextprotocol.spec.McpSchema.TextContent;
+import lombok.RequiredArgsConstructor;
 import org.springframework.ai.mcp.annotation.McpArg;
 import org.springframework.ai.mcp.annotation.McpPrompt;
 import org.springframework.context.ApplicationEventPublisher;
@@ -23,20 +24,18 @@ import java.util.stream.Collectors;
  * Exposes reusable {@code @McpPrompt} templates with typed {@code @McpArg} arguments and OAuth2 scope enforcement.
  */
 @Component
-class AgentPrompts {
+@RequiredArgsConstructor
+class AgentPrompt {
 
     private final ConnectorRegistry registry;
     private final CallerContextResolver callerResolver;
     private final ApplicationEventPublisher events;
 
-    AgentPrompts(
-            ConnectorRegistry registry,
-            CallerContextResolver callerResolver,
-            ApplicationEventPublisher events
-    ) {
-        this.registry = registry;
-        this.callerResolver = callerResolver;
-        this.events = events;
+    private static GetPromptResult buildPromptResult(String description, String text) {
+        PromptMessage message = PromptMessage.builder(Role.USER, TextContent.builder(text).build()).build();
+        return GetPromptResult.builder(List.of(message))
+                .description(description)
+                .build();
     }
 
     @PreAuthorize("hasAuthority('" + McpScopes.PROMPTS_READ + "')")
@@ -60,7 +59,8 @@ class AgentPrompts {
             ) String category
     ) {
         CallerContext caller = this.callerResolver.resolveCurrent();
-        String available = this.registry.listCapabilities().stream()
+        String available = this.registry.listCapabilities()
+                .stream()
                 .filter(m -> category == null || category.isBlank() || m.category().equalsIgnoreCase(category.trim()))
                 .map(ConnectorMetadata::id)
                 .collect(Collectors.joining(", "));
@@ -103,12 +103,5 @@ class AgentPrompts {
 
         this.events.publishEvent(PromptRenderEvent.of("diagnostics-brief", caller.subject()));
         return buildPromptResult("System diagnostics analysis brief", text);
-    }
-
-    private static GetPromptResult buildPromptResult(String description, String text) {
-        PromptMessage message = PromptMessage.builder(Role.USER, TextContent.builder(text).build()).build();
-        return GetPromptResult.builder(List.of(message))
-                .description(description)
-                .build();
     }
 }

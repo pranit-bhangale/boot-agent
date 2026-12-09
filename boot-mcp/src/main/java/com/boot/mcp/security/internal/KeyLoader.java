@@ -19,7 +19,7 @@ import java.util.Locale;
  * Loads an X.509 RSA public key from a {@code .pem} filesystem or {@code classpath:} path.
  */
 @UtilityClass
-class PublicPemKeyLoader {
+class KeyLoader {
 
     static RSAPublicKey loadPublicKey(String pemPath) {
         if (pemPath == null || pemPath.isBlank()) {
@@ -59,7 +59,7 @@ class PublicPemKeyLoader {
 
     private static String readResource(String resourcePath) throws IOException {
         String normalized = resourcePath.startsWith("/") ? resourcePath.substring(1) : resourcePath;
-        try (InputStream is = PublicPemKeyLoader.class.getClassLoader().getResourceAsStream(normalized)) {
+        try (InputStream is = KeyLoader.class.getClassLoader().getResourceAsStream(normalized)) {
             if (is == null) {
                 throw new IOException("Key not found in classpath or filesystem: " + resourcePath);
             }
