@@ -4,8 +4,8 @@ server:
 spring:
   security:
     user:
-      name: ${AGENT_API_USER:agent}
-      password: ${AGENT_API_PASSWORD:agent-local-pass}
+      name: ${USER:agent}
+      password: ${PASSWORD:pass}
       roles:
         - ADMIN
     oauth2:
@@ -26,7 +26,7 @@ spring:
           auth-server:
             token-uri: ${OAUTH2_TOKEN_URI:http://localhost:9000/oauth2/token}
   kafka:
-    bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:localhost:9092}
+    bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:localhost:29092}
     producer:
       key-serializer: org.apache.kafka.common.serialization.StringSerializer
       value-serializer: org.apache.kafka.common.serialization.StringSerializer
@@ -38,8 +38,6 @@ spring:
         model: ${CHAT_MODEL:nvidia/nemotron-3.5-lightning-30b-a3b}
         temperature: 0.2
         max-completion-tokens: 2048
-        options:
-          stream-usage: true
     mcp:
       client:
         enabled: ${MCP_CLIENT_ENABLED:true}
@@ -72,11 +70,20 @@ boot:
       kafka-topic: ${KAFKA_TRACE_TOPIC:boot.agent.conversation.traces}
 
 logging:
+  pattern:
+    console: "%d{yyyy-MM-dd HH:mm:ss.SSS} [%thread] %-5level %logger{36} - %msg%n"
   file:
     name: ${LOG_PATH:logs/boot-ai.log}
   level:
     root: ${LOG_LEVEL_ROOT:INFO}
     com.boot.agent: ${LOG_LEVEL:INFO}
+  logback:
+    rollingpolicy:
+      file-name-pattern: ${LOG_PATH:logs/boot-ai.log}.%d{yyyy-MM-dd}.%i.log.gz
+      max-file-size: 50MB
+      total-size-cap: 1GB
+      max-history: 30
+      clean-history-on-start: false
 
 management:
   otlp:

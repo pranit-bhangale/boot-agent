@@ -13,7 +13,7 @@ spring:
       connection-timeout: 5000
       initialization-fail-timeout: -1
   kafka:
-    bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:localhost:9092}
+    bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:localhost:29092}
     consumer:
       group-id: ${ANALYTICS_KAFKA_GROUP:boot-analytics-group}
       auto-offset-reset: earliest
@@ -35,11 +35,20 @@ boot:
       public-key-path: ${OAUTH2_PUBLIC_KEY_PATH:}
 
 logging:
+  pattern:
+    console: "%d{yyyy-MM-dd HH:mm:ss.SSS} [%thread] %-5level %logger{36} - %msg%n"
   file:
     name: ${LOG_PATH:logs/boot-analytics.log}
   level:
     root: ${LOG_LEVEL_ROOT:INFO}
     com.boot.analytics: ${LOG_LEVEL:INFO}
+  logback:
+    rollingpolicy:
+      file-name-pattern: ${LOG_PATH:logs/boot-analytics.log}.%d{yyyy-MM-dd}.%i.log.gz
+      max-file-size: 50MB
+      total-size-cap: 1GB
+      max-history: 30
+      clean-history-on-start: false
 
 management:
   otlp:

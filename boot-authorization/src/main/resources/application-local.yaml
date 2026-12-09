@@ -51,11 +51,20 @@ boot:
           - ANALYTICS_READER
 
 logging:
+  pattern:
+    console: "%d{yyyy-MM-dd HH:mm:ss.SSS} [%thread] %-5level %logger{36} - %msg%n"
   file:
     name: ${LOG_PATH:logs/boot-authorization.log}
   level:
     root: ${LOG_LEVEL_ROOT:INFO}
     com.boot.authorization: ${LOG_LEVEL:INFO}
+  logback:
+    rollingpolicy:
+      file-name-pattern: ${LOG_PATH:logs/boot-authorization.log}.%d{yyyy-MM-dd}.%i.log.gz
+      max-file-size: 50MB
+      total-size-cap: 1GB
+      max-history: 30
+      clean-history-on-start: false
 
 management:
   otlp:
