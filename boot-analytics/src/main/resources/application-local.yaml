@@ -5,7 +5,7 @@ spring:
   datasource:
     url: ${CLICKHOUSE_JDBC_URL:jdbc:ch://localhost:8123/boot_analytics}
     username: ${CLICKHOUSE_USER:analytics}
-    password: ${CLICKHOUSE_PASSWORD:analytics-local-pass}
+    password: ${CLICKHOUSE_PASSWORD:pass}
     driver-class-name: com.clickhouse.jdbc.ClickHouseDriver
     hikari:
       maximum-pool-size: 10
