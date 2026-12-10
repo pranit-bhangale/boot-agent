@@ -45,7 +45,7 @@ spring:
         version: 1.0.0
         type: SYNC
         initialized: ${MCP_INITIALIZE_ON_STARTUP:true}
-        request-timeout: 20s
+        request-timeout: 120s
         toolcallback:
           enabled: true
         streamable-http:
@@ -68,6 +68,13 @@ boot:
       pretty-print: true
       kafka-enabled: ${KAFKA_TRACE_ENABLED:true}
       kafka-topic: ${KAFKA_TRACE_TOPIC:boot.agent.conversation.traces}
+    guardrail:
+      allowed-tools:
+        - list_connectors
+        - system_diagnostics
+        - toolSearchTool
+    hitl:
+      web-approval-enabled: true
 
 logging:
   pattern:
