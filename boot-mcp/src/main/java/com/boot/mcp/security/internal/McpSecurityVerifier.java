@@ -1,0 +1,65 @@
+package com.boot.mcp.security.internal;
+
+import jakarta.annotation.PostConstruct;
+import org.springframework.core.env.Environment;
+import org.springframework.core.env.Profiles;
+import org.springframework.stereotype.Component;
+
+import java.net.URI;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.time.Duration;
+import java.util.ArrayList;
+import java.util.List;
+
+@Component
+class McpSecurityVerifier {
+
+    private final McpSecurityProperties p;
+    private final boolean relaxed;
+
+    McpSecurityVerifier(McpSecurityProperties p, Environment env) {
+        this.p = p;
+        this.relaxed = env.acceptsProfiles(Profiles.of("local", "test"));
+    }
+
+    @PostConstruct
+    void verify() {
+        List<String> errors = new ArrayList<>();
+        if (p.hasJwkSetUri() == p.hasPublicKeyPath())
+            errors.add("configure exactly one of jwk-set-uri or public-key-path");
+        checkUrl("issuer-uri", p.issuerUri(), errors);
+        if (p.hasJwkSetUri()) checkUrl("jwk-set-uri", p.jwkSetUri(), errors);
+        if (p.hasPublicKeyPath()) {
+            if (!relaxed)
+                errors.add("public-key-path is only allowed in local/test (a pinned key breaks rotation); use jwk-set-uri");
+            else if (!Files.isReadable(Path.of(p.publicKeyPath())))
+                errors.add("public-key-path points to a missing or unreadable file");
+        }
+        if (p.clockSkew().isNegative() || p.clockSkew().compareTo(Duration.ofMinutes(2)) > 0)
+            errors.add("clock-skew must be between 0 and 2 minutes");
+        if (p.allowedClientIds().stream().distinct().count() != p.allowedClientIds().size())
+            errors.add("allowed-client-ids contains duplicates");
+        if (!errors.isEmpty())
+            throw new IllegalStateException("Invalid boot.mcp.security configuration ("
+                    + errors.size() + " problem(s)):\n - " + String.join("\n - ", errors));
+    }
+
+    private void checkUrl(String name, String value, List<String> errors) {
+        try {
+            URI uri = URI.create(value);
+            if (uri.getHost() == null) {
+                errors.add(name + " has no host");
+                return;
+            }
+            if (!relaxed) {
+                if (!"https".equalsIgnoreCase(uri.getScheme()))
+                    errors.add(name + " must use https outside local/test");
+                if (uri.getHost().equals("localhost") || uri.getHost().equals("127.0.0.1"))
+                    errors.add(name + " must not be localhost outside local/test");
+            }
+        } catch (IllegalArgumentException e) {
+            errors.add(name + " is not a valid URI");
+        }
+    }
+}
