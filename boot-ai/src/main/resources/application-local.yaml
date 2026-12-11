@@ -3,11 +3,6 @@ server:
 
 spring:
   security:
-    user:
-      name: ${USER:agent}
-      password: ${PASSWORD:pass}
-      roles:
-        - ADMIN
     oauth2:
       client:
         registration:
@@ -55,6 +50,8 @@ spring:
               endpoint: /mcp
 
 boot:
+  auth-check:
+    enabled: true
   agent:
     chat:
       max-sessions: 1000
