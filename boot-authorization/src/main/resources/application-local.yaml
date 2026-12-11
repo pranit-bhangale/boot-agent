@@ -4,53 +4,31 @@ server:
 boot:
   auth:
     issuer-uri: ${AUTH_ISSUER_URI:http://localhost:9000}
-    audience: ${AUTH_AUDIENCE:boot-mcp}
     access-token-ttl: ${AUTH_ACCESS_TOKEN_TTL:1h}
     refresh-token-ttl: ${AUTH_REFRESH_TOKEN_TTL:24h}
     jwk:
-      key-id: ${AUTH_JWK_KEY_ID:boot-auth-rsa-local}
+      key-id: ${AUTH_JWK_KEY_ID:boot-auth-rsa-1}
       public-key-path: ${AUTH_JWK_PUBLIC_KEY_PATH:key/public_key.pem}
       private-key-path: ${AUTH_JWK_PRIVATE_KEY_PATH:key/private_key.pem}
-      public-key-pem: ${AUTH_JWK_PUBLIC_PEM:}
-      private-key-pem: ${AUTH_JWK_PRIVATE_PEM:}
-      allow-ephemeral: ${AUTH_ALLOW_EPHEMERAL:true}
+      allow-ephemeral: ${AUTH_ALLOW_EPHEMERAL:false}
+    resource-servers:
+      boot-mcp:
+        scope-prefix: "mcp:"
+      boot-analytics:
+        scope-prefix: "analytics:"
     clients:
       client-agent:
         client-secret: ${MCP_CLIENT_SECRET:local-dev-secret}
         tenant-id: ${MCP_TENANT_ID:default}
-        audiences:
-          - boot-mcp
-        scopes:
-          - mcp:tools:read
-          - mcp:tools:execute
-          - mcp:resources:read
-          - mcp:prompts:read
-          - analytics:read
-        roles:
-          - AGENT_CLIENT
-          - ADMIN
-      operator-agent:
-        client-secret: ${MCP_OPERATOR_SECRET:local-operator-secret}
-        tenant-id: ${MCP_TENANT_ID:default}
-        audiences:
-          - boot-mcp
-        scopes:
-          - mcp:tools:read
-          - mcp:tools:execute
-          - mcp:tools:write
-          - mcp:resources:read
-          - mcp:prompts:read
-        roles:
-          - OPERATOR_CLIENT
+        audiences: [ boot-mcp ]
+        scopes: [ mcp:tools:read, mcp:tools:execute, mcp:resources:read, mcp:prompts:read ]
+        roles: [ AGENT_CLIENT ]
       analytics-reader:
         client-secret: ${ANALYTICS_CLIENT_SECRET:analytics-local-secret}
         tenant-id: ${MCP_TENANT_ID:default}
-        audiences:
-          - boot-analytics
-        scopes:
-          - analytics:read
-        roles:
-          - ANALYTICS_READER
+        audiences: [ boot-analytics ]
+        scopes: [ analytics:read ]
+        roles: [ ANALYTICS_READER ]
 
 logging:
   pattern:

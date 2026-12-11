@@ -2,6 +2,8 @@ package com.boot.authorization.shared.api;
 
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotEmpty;
+import jakarta.validation.constraints.NotNull;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.boot.context.properties.bind.DefaultValue;
 import org.springframework.validation.annotation.Validated;
@@ -14,31 +16,31 @@ import java.util.Map;
  * Strongly-typed, validated configuration for the OAuth2 Authorization Server.
  */
 @Validated
-@ConfigurationProperties(prefix = "boot.auth")
+@ConfigurationProperties(prefix = "boot.auth", ignoreUnknownFields = false)
 public record AuthServerProperties(
         @NotBlank @DefaultValue("http://localhost:9000") String issuerUri,
-        @NotBlank @DefaultValue("boot-mcp") String audience,
-        @DefaultValue("1h") Duration accessTokenTtl,
-        @DefaultValue("24h") Duration refreshTokenTtl,
-        @Valid JwkSpec jwk,
-        Map<String, @Valid ClientSpec> clients
+        @NotNull @DefaultValue("1h") Duration accessTokenTtl,
+        @NotNull @DefaultValue("24h") Duration refreshTokenTtl,
+        @NotNull @Valid @DefaultValue JwkSpec jwk,
+        @NotEmpty Map<@NotBlank String, @Valid ResourceServerSpec> resourceServers,
+        @NotEmpty Map<@NotBlank String, @Valid ClientSpec> clients
 ) {
 
     public AuthServerProperties {
+        resourceServers = resourceServers != null ? Map.copyOf(resourceServers) : Map.of();
         clients = clients != null ? Map.copyOf(clients) : Map.of();
     }
 
     public record JwkSpec(
-            @DefaultValue("boot-auth-rsa-1") String keyId,
-            @DefaultValue("") String publicKeyPath,
-            @DefaultValue("") String privateKeyPath,
-            @DefaultValue("") String publicKeyPem,
-            @DefaultValue("") String privateKeyPem,
-            @DefaultValue("true") boolean allowEphemeral
+            @NotBlank @DefaultValue("boot-auth-rsa-1") String keyId,
+            @DefaultValue("key/public_key.pem") String publicKeyPath,
+            @DefaultValue("key/private_key.pem") String privateKeyPath,
+            String publicKeyPem,
+            String privateKeyPem,
+            @DefaultValue("false") boolean allowEphemeral
     ) {
-
-        private static boolean hasText(String value) {
-            return value != null && !value.isBlank();
+        private static boolean hasText(String v) {
+            return v != null && !v.isBlank();
         }
 
         public boolean hasPemPaths() {
@@ -48,14 +50,22 @@ public record AuthServerProperties(
         public boolean hasInlinePem() {
             return hasText(publicKeyPem) && hasText(privateKeyPem);
         }
+
+        public boolean isPartial() {
+            return hasText(publicKeyPath) != hasText(privateKeyPath)
+                    || hasText(publicKeyPem) != hasText(privateKeyPem);
+        }
+    }
+
+    public record ResourceServerSpec(@NotBlank String scopePrefix) {
     }
 
     public record ClientSpec(
             @NotBlank String clientSecret,
-            @DefaultValue("default") String tenantId,
-            List<String> audiences,
-            List<String> scopes,
-            List<String> roles
+            @NotBlank @DefaultValue("default") String tenantId,
+            @NotEmpty List<@NotBlank String> audiences,
+            @NotEmpty List<@NotBlank String> scopes,
+            @NotEmpty List<@NotBlank String> roles
     ) {
         public ClientSpec {
             audiences = audiences != null ? List.copyOf(audiences) : List.of();
