@@ -9,7 +9,7 @@ import java.util.List;
 /**
  * Full database log projection for a conversation turn stored in ClickHouse {@code agent_conversation_turns}.
  */
-@Builder
+@Builder(toBuilder = true)
 public record ConversationLogEntry(
         String eventId,
         String traceId,

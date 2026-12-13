@@ -31,7 +31,9 @@ import java.util.Optional;
 import static org.hamcrest.Matchers.containsString;
 import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.Mockito.when;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.httpBasic;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.request;
@@ -64,7 +66,17 @@ class AnalyticsSecurityAndQueryTests {
                 .andExpect(status().isUnauthorized());
 
         mockMvc.perform(get("/api/v1/analytics/summary")
-                        .with(jwt().authorities(new SimpleGrantedAuthority("SCOPE_mcp:tools:read"))))
+                        .with(jwt().authorities(
+                                new SimpleGrantedAuthority("SCOPE_mcp:tools:read"),
+                                new SimpleGrantedAuthority("ROLE_AGENT_CLIENT"))))
+                .andExpect(status().isForbidden());
+
+        mockMvc.perform(get("/api/v1/analytics/summary")
+                        .with(jwt().authorities(new SimpleGrantedAuthority(AnalyticsScopes.ANALYTICS_READ))))
+                .andExpect(status().isForbidden());
+
+        mockMvc.perform(get("/api/v1/analytics/summary")
+                        .with(jwt().authorities(new SimpleGrantedAuthority("ROLE_ADMIN"))))
                 .andExpect(status().isForbidden());
 
         when(storage.getSummary()).thenReturn(AnalyticsSummary.builder()
@@ -76,10 +88,25 @@ class AnalyticsSecurityAndQueryTests {
                 .build());
 
         mockMvc.perform(get("/api/v1/analytics/summary")
-                        .with(jwt().authorities(new SimpleGrantedAuthority(AnalyticsScopes.ANALYTICS_READ))))
+                        .with(jwt().authorities(
+                                new SimpleGrantedAuthority(AnalyticsScopes.ANALYTICS_READ),
+                                new SimpleGrantedAuthority("ROLE_ADMIN"))))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.totalTurns").value(12))
                 .andExpect(jsonPath("$.totalTokens").value(1500));
+
+        mockMvc.perform(get("/api/v1/analytics/summary")
+                        .with(httpBasic("test-analytics-admin", "test-analytics-password")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.totalTurns").value(12));
+
+        mockMvc.perform(get("/api/v1/analytics/summary")
+                        .with(httpBasic("test-analytics-admin", "wrong-password")))
+                .andExpect(status().isUnauthorized());
+
+        mockMvc.perform(get("/api/v1/analytics/summary")
+                        .with(user("viewer").roles("USER")))
+                .andExpect(status().isForbidden());
 
         when(storage.findTraceById("trace-123")).thenReturn(Optional.of(ConversationTraceView.builder()
                 .traceId("trace-123")
@@ -91,10 +118,28 @@ class AnalyticsSecurityAndQueryTests {
                 .build()));
 
         mockMvc.perform(get("/api/v1/analytics/traces/trace-123")
-                        .with(jwt().authorities(new SimpleGrantedAuthority(AnalyticsScopes.ANALYTICS_READ))))
+                        .with(jwt().authorities(
+                                new SimpleGrantedAuthority(AnalyticsScopes.ANALYTICS_READ),
+                                new SimpleGrantedAuthority("ROLE_ADMIN"))))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.traceId").value("trace-123"))
                 .andExpect(jsonPath("$.totalTokens").value(52));
+
+        mockMvc.perform(get("/"))
+                .andExpect(status().isOk());
+
+        mockMvc.perform(get("/api/v1/analytics/stream"))
+                .andExpect(status().isUnauthorized());
+
+        mockMvc.perform(get("/api/v1/analytics/stream")
+                        .with(jwt().authorities(new SimpleGrantedAuthority("ROLE_ADMIN"))))
+                .andExpect(status().isForbidden());
+
+        mockMvc.perform(get("/api/v1/analytics/stream")
+                        .with(jwt().authorities(
+                                new SimpleGrantedAuthority(AnalyticsScopes.ANALYTICS_READ),
+                                new SimpleGrantedAuthority("ROLE_ADMIN"))))
+                .andExpect(status().isOk());
     }
 
     @Test
@@ -107,14 +152,18 @@ class AnalyticsSecurityAndQueryTests {
                 .andExpect(status().isForbidden());
 
         mockMvc.perform(get("/api/v1/analytics/logs")
-                        .with(jwt().authorities(new SimpleGrantedAuthority(AnalyticsScopes.ANALYTICS_READ))))
+                        .with(jwt().authorities(
+                                new SimpleGrantedAuthority(AnalyticsScopes.ANALYTICS_READ),
+                                new SimpleGrantedAuthority("ROLE_ADMIN"))))
                 .andExpect(status().isMethodNotAllowed())
                 .andExpect(header().string(HttpHeaders.ALLOW, containsString("QUERY")));
 
         mockMvc.perform(post("/api/v1/analytics/logs")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{}")
-                        .with(jwt().authorities(new SimpleGrantedAuthority(AnalyticsScopes.ANALYTICS_READ))))
+                        .with(jwt().authorities(
+                                new SimpleGrantedAuthority(AnalyticsScopes.ANALYTICS_READ),
+                                new SimpleGrantedAuthority("ROLE_ADMIN"))))
                 .andExpect(status().isMethodNotAllowed())
                 .andExpect(header().string(HttpHeaders.ALLOW, containsString("QUERY")));
 
@@ -170,7 +219,9 @@ class AnalyticsSecurityAndQueryTests {
                                   "limit": 25
                                 }
                                 """)
-                        .with(jwt().authorities(new SimpleGrantedAuthority(AnalyticsScopes.ANALYTICS_READ))))
+                        .with(jwt().authorities(
+                                new SimpleGrantedAuthority(AnalyticsScopes.ANALYTICS_READ),
+                                new SimpleGrantedAuthority("ROLE_ADMIN"))))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.totalCount").value(1))
                 .andExpect(jsonPath("$.limit").value(25))
@@ -188,7 +239,9 @@ class AnalyticsSecurityAndQueryTests {
                         .build());
 
         mockMvc.perform(request(QUERY_METHOD, URI.create("/api/v1/analytics/logs"))
-                        .with(jwt().authorities(new SimpleGrantedAuthority(AnalyticsScopes.ANALYTICS_READ))))
+                        .with(jwt().authorities(
+                                new SimpleGrantedAuthority(AnalyticsScopes.ANALYTICS_READ),
+                                new SimpleGrantedAuthority("ROLE_ADMIN"))))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.totalCount").value(0))
                 .andExpect(jsonPath("$.limit").value(50));
@@ -200,7 +253,9 @@ class AnalyticsSecurityAndQueryTests {
                                   "conversationId": "bad id; DROP TABLE"
                                 }
                                 """)
-                        .with(jwt().authorities(new SimpleGrantedAuthority(AnalyticsScopes.ANALYTICS_READ))))
+                        .with(jwt().authorities(
+                                new SimpleGrantedAuthority(AnalyticsScopes.ANALYTICS_READ),
+                                new SimpleGrantedAuthority("ROLE_ADMIN"))))
                 .andExpect(status().isBadRequest());
 
         when(storage.querySpanLogs(argThat((SpanLogsQueryRequest req) ->
@@ -229,7 +284,9 @@ class AnalyticsSecurityAndQueryTests {
                                   "spanType": "TOOL_EXECUTION"
                                 }
                                 """)
-                        .with(jwt().authorities(new SimpleGrantedAuthority(AnalyticsScopes.ANALYTICS_READ))))
+                        .with(jwt().authorities(
+                                new SimpleGrantedAuthority(AnalyticsScopes.ANALYTICS_READ),
+                                new SimpleGrantedAuthority("ROLE_ADMIN"))))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.totalCount").value(1))
                 .andExpect(jsonPath("$.spans[0].name").value("system-diagnostics"));

@@ -7,7 +7,7 @@ import java.util.Set;
 /**
  * Immutable security context representing the authenticated MCP caller.
  */
-@Builder(toBuilder = true)
+@Builder
 public record CallerContext(
         String subject,
         String clientId,

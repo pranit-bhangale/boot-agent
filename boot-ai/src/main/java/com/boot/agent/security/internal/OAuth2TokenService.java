@@ -30,7 +30,7 @@ import java.util.concurrent.locks.ReentrantLock;
 @RequiredArgsConstructor
 class OAuth2TokenService implements TokenProvider {
 
-    private static final String SERVICE_PRINCIPAL = "client-agent";
+    private static final String SERVICE_PRINCIPAL = "boot-ai";
     private static final Duration REFRESH_SKEW = Duration.ofSeconds(30);
 
     private final ObjectProvider<OAuth2AuthorizedClientManager> managerProvider;
@@ -123,7 +123,7 @@ class OAuth2TokenService implements TokenProvider {
             return new TokenStatus(
                     registrationId, false, SERVICE_PRINCIPAL,
                     Set.of(), null,
-                    "Token acquisition failed: " + ex.getMessage()
+                    "Token acquisition failed: %s".formatted(ex.getMessage())
             );
         }
     }

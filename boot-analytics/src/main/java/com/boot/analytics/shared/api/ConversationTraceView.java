@@ -8,7 +8,7 @@ import java.util.List;
 /**
  * Read projection combining a turn record with its ordered parent-child spans.
  */
-@Builder
+@Builder(toBuilder = true)
 public record ConversationTraceView(
         String traceId,
         String conversationId,
@@ -31,7 +31,7 @@ public record ConversationTraceView(
         spans = spans != null ? List.copyOf(spans) : List.of();
     }
 
-    @Builder
+    @Builder(toBuilder = true)
     public record SpanView(
             String spanId,
             String parentSpanId,

@@ -2,16 +2,24 @@ server:
   port: ${SERVER_PORT:8082}
 
 spring:
+  security:
+    user:
+      name: ${ANALYTICS_ADMIN_USER:analytics-admin}
+      password: ${ANALYTICS_ADMIN_PASSWORD:analytics-admin-local-secret}
+      roles:
+        - ADMIN
   datasource:
-    url: ${CLICKHOUSE_JDBC_URL:jdbc:ch://localhost:8123/boot_analytics}
-    username: ${CLICKHOUSE_USER:analytics}
-    password: ${CLICKHOUSE_PASSWORD:pass}
-    driver-class-name: com.clickhouse.jdbc.ClickHouseDriver
+    url: ${POSTGRES_URL:jdbc:postgresql://localhost:5432/boot_analytics}
+    username: ${POSTGRES_USER:boot_agent}
+    password: ${POSTGRES_PASSWORD:boot_agent_local_pass}
+    driver-class-name: org.postgresql.Driver
     hikari:
       maximum-pool-size: 10
       minimum-idle: 2
       connection-timeout: 5000
-      initialization-fail-timeout: -1
+  flyway:
+    enabled: true
+    locations: classpath:db/migration
   kafka:
     bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:localhost:29092}
     consumer:
@@ -26,13 +34,21 @@ boot:
       topic: ${KAFKA_TRACE_TOPIC:boot.agent.conversation.traces}
       enabled: ${ANALYTICS_KAFKA_ENABLED:true}
     clickhouse:
+      jdbc-url: ${CLICKHOUSE_JDBC_URL:jdbc:ch://localhost:8123/boot_analytics}
+      username: ${CLICKHOUSE_USER:analytics}
+      password: ${CLICKHOUSE_PASSWORD:pass}
       database: ${CLICKHOUSE_DB:boot_analytics}
       auto-init-schema: ${CLICKHOUSE_AUTO_INIT_SCHEMA:true}
+      max-pool-size: 10
+      min-idle: 2
+      connection-timeout-ms: 5000
+      initialization-fail-timeout-ms: -1
     security:
       expected-audience: ${ANALYTICS_EXPECTED_AUDIENCE:boot-analytics}
       issuer-uri: ${OAUTH2_ISSUER_URI:http://localhost:9000}
       jwk-set-uri: ${OAUTH2_JWK_SET_URI:http://localhost:9000/oauth2/jwks}
       public-key-path: ${OAUTH2_PUBLIC_KEY_PATH:}
+      allowed-client-ids: ${ANALYTICS_ALLOWED_CLIENT_IDS:analytics-admin}
 
 logging:
   pattern:

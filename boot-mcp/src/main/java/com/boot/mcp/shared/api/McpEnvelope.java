@@ -7,7 +7,7 @@ import lombok.Builder;
  *
  * @param <T> payload type
  */
-@Builder(toBuilder = true)
+@Builder
 public record McpEnvelope<T>(
         Status status,
         String source,
@@ -20,7 +20,6 @@ public record McpEnvelope<T>(
         SUCCESS,
         PARTIAL,
         NOT_AVAILABLE,
-        DENIED,
         ERROR
     }
 
@@ -31,17 +30,6 @@ public record McpEnvelope<T>(
                 .count(count)
                 .data(data)
                 .message("Operation completed successfully.")
-                .meta(meta)
-                .build();
-    }
-
-    public static <T> McpEnvelope<T> partial(String source, int count, T data, String message, ExecutionMeta meta) {
-        return McpEnvelope.<T>builder()
-                .status(Status.PARTIAL)
-                .source(source)
-                .count(count)
-                .data(data)
-                .message(safeMessage(message, "Partial data retrieved."))
                 .meta(meta)
                 .build();
     }

@@ -62,28 +62,7 @@ class HumanApprovalToolCallingManager implements ToolCallingManager {
 
     @Override
     public @NonNull ToolExecutionResult executeToolCalls(@NonNull Prompt prompt, @NonNull ChatResponse chatResponse) {
-        AssistantMessage assistantMessage = extractAssistantToolMessage(chatResponse);
-        if (assistantMessage == null || assistantMessage.getToolCalls().isEmpty()) {
-            return this.delegate.executeToolCalls(prompt, chatResponse);
-        }
-        List<AssistantMessage.ToolCall> toolCalls = assistantMessage.getToolCalls();
-        List<String> keys = ToolCallDecisions.toolCallKeys(assistantMessage);
-        List<ToolCallDecision> decisions = new ArrayList<>(toolCalls.size());
-        for (int i = 0; i < toolCalls.size(); i++) {
-            AssistantMessage.ToolCall call = toolCalls.get(i);
-            String key = keys.get(i);
-            if (!this.guardrailInterceptor.isToolCallSafe(call.name(), call.arguments())) {
-                this.events.publishEvent(ToolApprovalAuditEvent.of(
-                        key, call.name(), false, false,
-                        "Blocked by tool-call guardrail")
-                );
-                decisions.add(ToolCallDecision.deny(key, "Blocked by tool security guardrail policy."));
-            } else {
-                decisions.add(this.approvalCoordinator.decide(call, key));
-            }
-        }
-        ToolExecutionResult rawResult = this.delegate.executeToolCalls(prompt, chatResponse, new ToolCallDecisions(decisions));
-        return this.guardrailInterceptor.sanitizeToolResults(rawResult);
+        return executeInternal(prompt, chatResponse, null);
     }
 
     @Override
@@ -92,9 +71,20 @@ class HumanApprovalToolCallingManager implements ToolCallingManager {
             @NonNull ChatResponse chatResponse,
             @NonNull ToolCallDecisions decisions
     ) {
+        return executeInternal(prompt, chatResponse, decisions);
+    }
+
+    private ToolExecutionResult executeInternal(
+            Prompt prompt,
+            ChatResponse chatResponse,
+            ToolCallDecisions providedDecisions
+    ) {
         AssistantMessage assistantMessage = extractAssistantToolMessage(chatResponse);
         if (assistantMessage == null || assistantMessage.getToolCalls().isEmpty()) {
-            return this.guardrailInterceptor.sanitizeToolResults(this.delegate.executeToolCalls(prompt, chatResponse, decisions));
+            ToolExecutionResult raw = providedDecisions == null
+                    ? this.delegate.executeToolCalls(prompt, chatResponse)
+                    : this.delegate.executeToolCalls(prompt, chatResponse, providedDecisions);
+            return this.guardrailInterceptor.sanitizeToolResults(raw);
         }
         List<AssistantMessage.ToolCall> toolCalls = assistantMessage.getToolCalls();
         List<String> keys = ToolCallDecisions.toolCallKeys(assistantMessage);
@@ -107,13 +97,12 @@ class HumanApprovalToolCallingManager implements ToolCallingManager {
                         key, call.name(), false, false, "Blocked by tool-call guardrail"));
                 enforced.add(ToolCallDecision.deny(key, "Blocked by tool security guardrail policy."));
             } else {
-                ToolCallDecision provided = decisions.decisionOn(key);
+                ToolCallDecision provided = providedDecisions != null ? providedDecisions.decisionOn(key) : null;
                 enforced.add(provided != null ? provided : this.approvalCoordinator.decide(call, key));
             }
         }
-        return this.guardrailInterceptor.sanitizeToolResults(
-                this.delegate.executeToolCalls(prompt, chatResponse, new ToolCallDecisions(enforced))
-        );
+        ToolExecutionResult rawResult = this.delegate.executeToolCalls(prompt, chatResponse, new ToolCallDecisions(enforced));
+        return this.guardrailInterceptor.sanitizeToolResults(rawResult);
     }
 
     private static AssistantMessage extractAssistantToolMessage(ChatResponse chatResponse) {

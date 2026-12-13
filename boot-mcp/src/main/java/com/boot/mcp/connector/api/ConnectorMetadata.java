@@ -7,7 +7,7 @@ import java.time.Duration;
 /**
  * Declarative metadata describing a pluggable {@link CapabilityConnector}.
  */
-@Builder(toBuilder = true)
+@Builder
 public record ConnectorMetadata(
         String id,
         String name,

@@ -12,7 +12,9 @@ public interface ConnectorRegistry {
 
     <REQ, RES> Optional<CapabilityConnector<REQ, RES>> findCapability(String id, Class<REQ> reqType, Class<RES> resType);
 
-    Optional<ResourceConnector<?, ?>> findResource(String id);
+    <Q, R> Optional<ResourceConnector<Q, R>> findResource(String id, Class<Q> queryType, Class<R> responseType);
 
     List<ConnectorMetadata> listCapabilities();
+
+    List<ConnectorMetadata> listCapabilities(String categoryFilter);
 }

@@ -3,7 +3,6 @@ package com.boot.agent.mcp.api;
 import lombok.Builder;
 
 import java.util.List;
-import java.util.Map;
 import java.util.concurrent.CompletableFuture;
 
 /**
@@ -19,10 +18,6 @@ public interface McpCatalogService {
     CompletableFuture<List<McpResourceEntry>> listResourcesAsync();
 
     CompletableFuture<List<McpPromptEntry>> listPromptsAsync();
-
-    String readResource(String uri);
-
-    String renderPrompt(String promptName, Map<String, Object> arguments);
 
     @Builder
     record McpServerStatus(String serverName, String version, boolean reachable, String message) {

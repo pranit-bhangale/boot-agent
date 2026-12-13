@@ -1,7 +1,8 @@
 package com.boot.agent.security.internal;
 
-import lombok.NonNull;
+import com.boot.agent.security.api.ClientSecurityProperties;
 import lombok.extern.slf4j.Slf4j;
+import org.jspecify.annotations.NonNull;
 import org.springframework.boot.ApplicationArguments;
 import org.springframework.boot.ApplicationRunner;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
@@ -15,17 +16,18 @@ import org.springframework.stereotype.Component;
 @ConditionalOnProperty(name = "boot.auth-check.enabled", havingValue = "true", matchIfMissing = true)
 class AuthServerConnectionCheck implements ApplicationRunner {
 
-    private static final String REGISTRATION_ID = "boot-mcp";
-
     private final OAuth2AuthorizedClientManager manager;
+    private final ClientSecurityProperties properties;
 
-    AuthServerConnectionCheck(OAuth2AuthorizedClientManager manager) {
+    AuthServerConnectionCheck(OAuth2AuthorizedClientManager manager, ClientSecurityProperties properties) {
         this.manager = manager;
+        this.properties = properties;
     }
 
     @Override
     public void run(@NonNull ApplicationArguments args) {
-        var request = OAuth2AuthorizeRequest.withClientRegistrationId(REGISTRATION_ID)
+        String registrationId = this.properties.mcpRegistrationId();
+        var request = OAuth2AuthorizeRequest.withClientRegistrationId(registrationId)
                 .principal("boot-ai")
                 .build();
         try {
@@ -34,12 +36,13 @@ class AuthServerConnectionCheck implements ApplicationRunner {
                 throw new IllegalStateException("Auth server returned no authorized client");
             }
             log.info("[AUTH-CHECK] Token obtained for registration '{}' (scopes={}, expires={})",
-                    REGISTRATION_ID, client.getAccessToken().getScopes(), client.getAccessToken().getExpiresAt());
+                    registrationId, client.getAccessToken().getScopes(), client.getAccessToken().getExpiresAt());
         } catch (Exception ex) {
-            throw new IllegalStateException(
-                    "Cannot obtain token for registration '" + REGISTRATION_ID
-                            + "'. Check OAUTH2_TOKEN_URI, MCP_CLIENT_ID and MCP_CLIENT_SECRET, "
-                            + "and that the auth server is running.", ex);
+            throw new IllegalStateException("""
+                    Cannot obtain token for registration '%s'. \
+                    Check OAUTH2_TOKEN_URI, MCP_CLIENT_ID and MCP_CLIENT_SECRET, \
+                    and that the auth server is running.\
+                    """.formatted(registrationId), ex);
         }
     }
 }

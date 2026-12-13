@@ -15,11 +15,9 @@ public interface ResourceConnector<Q, R> {
 
     String id();
 
-    String uriTemplate();
+    Class<Q> queryType();
 
-    String mimeType();
-
-    String description();
+    Class<R> responseType();
 
     CompletableFuture<McpEnvelope<R>> fetchAsync(Q query, CallerContext caller);
 }

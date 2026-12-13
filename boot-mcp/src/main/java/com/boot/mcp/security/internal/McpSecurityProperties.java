@@ -3,6 +3,7 @@ package com.boot.mcp.security.internal;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotEmpty;
 import jakarta.validation.constraints.NotNull;
+import lombok.Builder;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.boot.context.properties.bind.DefaultValue;
 import org.springframework.validation.annotation.Validated;
@@ -13,6 +14,7 @@ import java.util.List;
 /**
  * Validated security properties for {@code boot-mcp}'s OAuth2 JWT Resource Server.
  */
+@Builder
 @Validated
 @ConfigurationProperties(prefix = "boot.mcp.security", ignoreUnknownFields = false)
 public record McpSecurityProperties(

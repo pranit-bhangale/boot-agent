@@ -186,8 +186,9 @@ class TraceAspect {
         return raw;
     }
 
-    @Around("execution(* com.boot.agent.guardrail.api.GuardrailService.evaluate(..)) "
-            + "|| execution(* com.boot.agent.guardrail.api.GuardrailService.validate*(..))")
+    @Around("""
+            execution(* com.boot.agent.guardrail.api.GuardrailService.evaluate(..)) \
+            || execution(* com.boot.agent.guardrail.api.GuardrailService.validate*(..))""")
     Object traceGuardrail(ProceedingJoinPoint pjp) throws Throwable {
         TraceSession session = TraceContextHolder.current();
         if (!this.properties.enabled()
@@ -198,7 +199,8 @@ class TraceAspect {
         Map<String, Object> attrs = new LinkedHashMap<>();
         attrs.put("phase", phase.name());
         attrs.put("method", method);
-        SpanFrame frame = TraceContextHolder.pushSpan(SpanType.GUARDRAIL_CHECK, "guardrail-" + phase.name().toLowerCase(), attrs);
+        SpanFrame frame = TraceContextHolder.pushSpan(
+                SpanType.GUARDRAIL_CHECK, "guardrail-%s".formatted(phase.name().toLowerCase()), attrs);
         try {
             Object result = pjp.proceed();
             if (result instanceof GuardrailResult gr) {
@@ -227,8 +229,6 @@ class TraceAspect {
     private static ValidationPhase resolvePhase(String methodName, Object[] args) {
         if ("validateInput".equals(methodName)) return ValidationPhase.INPUT;
         if ("validateToolCall".equals(methodName)) return ValidationPhase.TOOL_CALL;
-        if ("validateToolResult".equals(methodName)) return ValidationPhase.TOOL_RESULT;
-        if ("validateOutput".equals(methodName)) return ValidationPhase.OUTPUT;
         for (Object arg : args) {
             if (arg instanceof ValidationPhase phase) return phase;
         }
@@ -246,7 +246,7 @@ class TraceAspect {
         attrs.put("toolCallId", callKey);
         attrs.put("toolName", toolName);
         attrs.put("mode", this.approvalPolicy.currentMode().name());
-        SpanFrame frame = TraceContextHolder.pushSpan(SpanType.HITL_DECISION, "hitl-" + toolName, attrs);
+        SpanFrame frame = TraceContextHolder.pushSpan(SpanType.HITL_DECISION, "hitl-%s".formatted(toolName), attrs);
         try {
             Object result = pjp.proceed();
             if (result instanceof ToolCallDecision decision) {
@@ -302,7 +302,7 @@ class TraceAspect {
 
         SpanFrame frame = TraceContextHolder.pushSpan(
                 SpanType.TOOL_EXECUTION,
-                calls.size() == 1 ? "tool-" + calls.getFirst().name() : "tool-batch-" + calls.size(),
+                calls.size() == 1 ? "tool-%s".formatted(calls.getFirst().name()) : "tool-batch-%d".formatted(calls.size()),
                 Map.of("toolCalls", requestedSummary)
         );
         try {

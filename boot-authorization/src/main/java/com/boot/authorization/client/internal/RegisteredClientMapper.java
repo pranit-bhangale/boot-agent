@@ -19,10 +19,8 @@ import java.util.UUID;
 class RegisteredClientMapper {
 
     RegisteredClient map(
-            String clientId, ClientSpec spec,
-            TokenSettings tokenSettings,
-            ClientSettings clientSettings,
-            PasswordEncoder passwordEncoder
+            String clientId, ClientSpec spec, TokenSettings tokenSettings,
+            ClientSettings clientSettings, PasswordEncoder passwordEncoder
     ) {
         RegisteredClient.Builder builder = RegisteredClient
                 .withId(UUID.nameUUIDFromBytes(clientId.getBytes(StandardCharsets.UTF_8)).toString())

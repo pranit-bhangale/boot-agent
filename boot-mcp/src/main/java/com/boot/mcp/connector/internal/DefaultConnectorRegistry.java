@@ -9,33 +9,31 @@ import org.springframework.stereotype.Component;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
-import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 
 /**
- * Spring-backed registry auto-discovering all {@link CapabilityConnector} and {@link ResourceConnector} beans,
- * stored as an immutable {@link AtomicReference} snapshot for lock-free lookups.
+ * Spring-backed registry auto-discovering all {@link CapabilityConnector} and {@link ResourceConnector} beans.
  */
 @Component
 class DefaultConnectorRegistry implements ConnectorRegistry {
 
-    private final AtomicReference<RegistrySnapshot> snapshot;
+    private final Map<String, CapabilityConnector<?, ?>> capabilities;
+    private final Map<String, ResourceConnector<?, ?>> resources;
 
     DefaultConnectorRegistry(
             List<CapabilityConnector<?, ?>> capabilityList,
             List<ResourceConnector<?, ?>> resourceList
     ) {
-        Map<String, CapabilityConnector<?, ?>> capabilities = capabilityList.stream()
+        this.capabilities = capabilityList.stream()
                 .collect(Collectors.toUnmodifiableMap(c -> c.metadata().id(), Function.identity()));
-        Map<String, ResourceConnector<?, ?>> resources = resourceList.stream()
+        this.resources = resourceList.stream()
                 .collect(Collectors.toUnmodifiableMap(ResourceConnector::id, Function.identity()));
-        this.snapshot = new AtomicReference<>(new RegistrySnapshot(capabilities, resources));
     }
 
     @Override
     public Optional<CapabilityConnector<?, ?>> findCapability(String id) {
-        return Optional.ofNullable(this.snapshot.get().capabilities().get(id));
+        return Optional.ofNullable(this.capabilities.get(id));
     }
 
     @Override
@@ -43,31 +41,43 @@ class DefaultConnectorRegistry implements ConnectorRegistry {
     public <REQ, RES> Optional<CapabilityConnector<REQ, RES>> findCapability(
             String id, Class<REQ> reqType, Class<RES> resType
     ) {
-        CapabilityConnector<?, ?> found = this.snapshot.get().capabilities().get(id);
-        if (found == null) return Optional.empty();
-        if (!reqType.isAssignableFrom(found.requestType())
-                || !resType.isAssignableFrom(found.responseType())) return Optional.empty();
+        CapabilityConnector<?, ?> found = this.capabilities.get(id);
+        if (found == null) {
+            return Optional.empty();
+        }
+        if (!found.requestType().equals(reqType) || !resType.isAssignableFrom(found.responseType())) {
+            return Optional.empty();
+        }
         return Optional.of((CapabilityConnector<REQ, RES>) found);
     }
 
     @Override
-    public Optional<ResourceConnector<?, ?>> findResource(String id) {
-        return Optional.ofNullable(this.snapshot.get().resources().get(id));
+    @SuppressWarnings("unchecked")
+    public <Q, R> Optional<ResourceConnector<Q, R>> findResource(
+            String id, Class<Q> queryType, Class<R> responseType
+    ) {
+        ResourceConnector<?, ?> found = this.resources.get(id);
+        if (found == null) {
+            return Optional.empty();
+        }
+        if (!found.queryType().equals(queryType) || !responseType.isAssignableFrom(found.responseType())) {
+            return Optional.empty();
+        }
+        return Optional.of((ResourceConnector<Q, R>) found);
     }
 
     @Override
     public List<ConnectorMetadata> listCapabilities() {
-        return this.snapshot.get()
-                .capabilities()
-                .values()
-                .stream()
-                .map(CapabilityConnector::metadata)
-                .toList();
+        return listCapabilities(null);
     }
 
-    private record RegistrySnapshot(
-            Map<String, CapabilityConnector<?, ?>> capabilities,
-            Map<String, ResourceConnector<?, ?>> resources
-    ) {
+    @Override
+    public List<ConnectorMetadata> listCapabilities(String categoryFilter) {
+        String normalized = (categoryFilter == null || categoryFilter.isBlank()) ? null : categoryFilter.trim();
+        return this.capabilities.values()
+                .stream()
+                .map(CapabilityConnector::metadata)
+                .filter(meta -> normalized == null || meta.category().equalsIgnoreCase(normalized))
+                .toList();
     }
 }

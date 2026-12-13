@@ -1,19 +1,37 @@
 server:
   port: ${SERVER_PORT:9000}
 
+spring:
+  datasource:
+    url: ${POSTGRES_URL}
+    username: ${POSTGRES_USER}
+    password: ${POSTGRES_PASSWORD}
+    driver-class-name: org.postgresql.Driver
+    hikari:
+      maximum-pool-size: 20
+      minimum-idle: 4
+      connection-timeout: 5000
+  flyway:
+    enabled: true
+    locations: classpath:db/migration
+    validate-on-migrate: true
+
 boot:
   auth:
     issuer-uri: ${AUTH_ISSUER_URI}
-    audience: ${AUTH_AUDIENCE:boot-mcp}
     access-token-ttl: ${AUTH_ACCESS_TOKEN_TTL:15m}
-    refresh-token-ttl: ${AUTH_REFRESH_TOKEN_TTL:8h}
     jwk:
       key-id: ${AUTH_JWK_KEY_ID:boot-auth-rsa-prod}
       public-key-path: ${AUTH_JWK_PUBLIC_KEY_PATH}
       private-key-path: ${AUTH_JWK_PRIVATE_KEY_PATH}
       allow-ephemeral: false
+    resource-servers:
+      boot-mcp:
+        scope-prefix: "mcp:"
+      boot-analytics:
+        scope-prefix: "analytics:"
     clients:
-      client-agent:
+      boot-ai:
         client-secret: ${MCP_CLIENT_SECRET}
         tenant-id: ${MCP_TENANT_ID:default}
         audiences:
@@ -25,21 +43,15 @@ boot:
           - mcp:prompts:read
         roles:
           - AGENT_CLIENT
-      analytics-reader:
-        client-secret: ${ANALYTICS_CLIENT_SECRET}
-        tenant-id: ${MCP_TENANT_ID:default}
+      analytics-admin:
+        client-secret: ${ANALYTICS_ADMIN_CLIENT_SECRET}
+        tenant-id: ${ANALYTICS_TENANT_ID:default}
         audiences:
           - boot-analytics
         scopes:
           - analytics:read
         roles:
-          - ANALYTICS_READER
-
-springdoc:
-  api-docs:
-    enabled: false
-  swagger-ui:
-    enabled: false
+          - ADMIN
 
 logging:
   pattern:

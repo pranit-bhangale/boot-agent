@@ -1,24 +1,27 @@
 server:
   port: ${SERVER_PORT:8081}
 
+spring:
+  data:
+    redis:
+      host: ${REDIS_HOST}
+      port: ${REDIS_PORT:6379}
+      password: ${REDIS_PASSWORD}
+      timeout: 2s
+
 boot:
   mcp:
     connectors:
-      default-timeout: 15s
       cache-ttl: 60s
       rate-limit-max-requests: 120
       rate-limit-window: 60s
+      state-store: redis
     security:
       expected-audience: ${MCP_EXPECTED_AUDIENCE:boot-mcp}
       issuer-uri: ${OAUTH2_ISSUER_URI}
       jwk-set-uri: ${OAUTH2_JWK_SET_URI}
       public-key-path: ${OAUTH2_PUBLIC_KEY_PATH:}
-
-springdoc:
-  api-docs:
-    enabled: false
-  swagger-ui:
-    enabled: false
+      allowed-client-ids: ${MCP_ALLOWED_CLIENT_IDS:boot-ai}
 
 logging:
   pattern:

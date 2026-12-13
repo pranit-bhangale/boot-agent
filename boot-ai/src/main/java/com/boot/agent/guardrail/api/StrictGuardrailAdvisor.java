@@ -104,7 +104,7 @@ public class StrictGuardrailAdvisor implements CallAdvisor, StreamAdvisor, Order
 
     @Override
     public @NonNull String getName() {
-        return getClass().getSimpleName() + "-" + this.stage;
+        return "%s-%s".formatted(getClass().getSimpleName(), this.stage);
     }
 
     public enum Stage {

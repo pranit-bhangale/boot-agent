@@ -4,6 +4,7 @@ import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotEmpty;
 import jakarta.validation.constraints.NotNull;
+import lombok.Builder;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.boot.context.properties.bind.DefaultValue;
 import org.springframework.validation.annotation.Validated;
@@ -15,12 +16,12 @@ import java.util.Map;
 /**
  * Strongly-typed, validated configuration for the OAuth2 Authorization Server.
  */
+@Builder
 @Validated
 @ConfigurationProperties(prefix = "boot.auth", ignoreUnknownFields = false)
 public record AuthServerProperties(
         @NotBlank @DefaultValue("http://localhost:9000") String issuerUri,
         @NotNull @DefaultValue("1h") Duration accessTokenTtl,
-        @NotNull @DefaultValue("24h") Duration refreshTokenTtl,
         @NotNull @Valid @DefaultValue JwkSpec jwk,
         @NotEmpty Map<@NotBlank String, @Valid ResourceServerSpec> resourceServers,
         @NotEmpty Map<@NotBlank String, @Valid ClientSpec> clients
@@ -31,6 +32,7 @@ public record AuthServerProperties(
         clients = clients != null ? Map.copyOf(clients) : Map.of();
     }
 
+    @Builder
     public record JwkSpec(
             @NotBlank @DefaultValue("boot-auth-rsa-1") String keyId,
             @DefaultValue("key/public_key.pem") String publicKeyPath,
@@ -57,9 +59,11 @@ public record AuthServerProperties(
         }
     }
 
+    @Builder
     public record ResourceServerSpec(@NotBlank String scopePrefix) {
     }
 
+    @Builder
     public record ClientSpec(
             @NotBlank String clientSecret,
             @NotBlank @DefaultValue("default") String tenantId,

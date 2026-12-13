@@ -26,7 +26,9 @@ class KeyLoader {
             throw new IllegalArgumentException("Please provide a valid .pem file path.");
         }
         if (!pemPath.trim().toLowerCase(Locale.ROOT).endsWith(".pem")) {
-            throw new IllegalArgumentException("Only .pem key files are supported: " + pemPath);
+            throw new IllegalArgumentException("""
+                    Only .pem key files are supported: %s\
+                    """.formatted(pemPath));
         }
         try {
             String pem = readKey(pemPath.trim())
@@ -36,23 +38,19 @@ class KeyLoader {
             byte[] decoded = Base64.getDecoder().decode(pem);
             return (RSAPublicKey) KeyFactory.getInstance("RSA").generatePublic(new X509EncodedKeySpec(decoded));
         } catch (IOException | NoSuchAlgorithmException | InvalidKeySpecException | IllegalArgumentException ex) {
-            throw new IllegalStateException("Failed to load RSA public key from path: " + pemPath, ex);
+            throw new IllegalStateException("""
+                    Failed to load RSA public key from path: %s\
+                    """.formatted(pemPath), ex);
         }
     }
 
     private static String readKey(String keyPath) throws IOException {
-        if (keyPath.startsWith("classpath:")) {
-            return readResource(keyPath.substring("classpath:".length()));
-        }
+        if (keyPath.startsWith("classpath:")) return readResource(keyPath.substring("classpath:".length()));
         Path path = Path.of(keyPath);
-        if (Files.exists(path)) {
-            return Files.readString(path, StandardCharsets.UTF_8);
-        }
+        if (Files.exists(path)) return Files.readString(path, StandardCharsets.UTF_8);
         if (!path.isAbsolute()) {
             Path parentRelative = Path.of("..", keyPath).normalize();
-            if (Files.exists(parentRelative)) {
-                return Files.readString(parentRelative, StandardCharsets.UTF_8);
-            }
+            if (Files.exists(parentRelative)) return Files.readString(parentRelative, StandardCharsets.UTF_8);
         }
         return readResource(keyPath);
     }
@@ -61,7 +59,9 @@ class KeyLoader {
         String normalized = resourcePath.startsWith("/") ? resourcePath.substring(1) : resourcePath;
         try (InputStream is = KeyLoader.class.getClassLoader().getResourceAsStream(normalized)) {
             if (is == null) {
-                throw new IOException("Key not found in classpath or filesystem: " + resourcePath);
+                throw new IOException("""
+                        Key not found in classpath or filesystem: %s\
+                        """.formatted(resourcePath));
             }
             return new String(is.readAllBytes(), StandardCharsets.UTF_8);
         }

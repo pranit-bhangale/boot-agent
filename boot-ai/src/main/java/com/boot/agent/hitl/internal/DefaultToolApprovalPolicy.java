@@ -5,33 +5,65 @@ import com.boot.agent.hitl.api.HitlProperties;
 import com.boot.agent.hitl.api.HitlProperties.ApprovalMode;
 import com.boot.agent.hitl.api.ToolApprovalPolicy;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
+import org.springframework.dao.DuplicateKeyException;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Component;
 
-import java.util.Collections;
-import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
-import java.util.Map;
+import java.util.List;
 import java.util.Set;
-import java.util.concurrent.atomic.AtomicReference;
 
 /**
- * Thread-safe HITL approval policy supporting strict prompting, risk-based auto-approval
- * for explicitly trusted read-only tools, and per-conversation {@link AtomicReference} allowlists.
+ * PostgreSQL-backed HITL approval policy persisting global approval mode and per-conversation
+ * tool allowlists across pods so operator decisions remain consistent under horizontal scaling.
  */
 @Component
 @EnableConfigurationProperties(HitlProperties.class)
 class DefaultToolApprovalPolicy implements ToolApprovalPolicy {
 
-    private static final int MAX_TRACKED_CONVERSATIONS = 1000;
+    private static final String DEFAULT_POLICY_KEY = "default";
+
+    private static final String SELECT_MODE_SQL = """
+            SELECT approval_mode FROM hitl_policy_state WHERE policy_key = ?
+            """;
+
+    private static final String UPDATE_MODE_SQL = """
+            UPDATE hitl_policy_state
+            SET approval_mode = ?, updated_at = CURRENT_TIMESTAMP
+            WHERE policy_key = ?
+            """;
+
+    private static final String INSERT_MODE_SQL = """
+            INSERT INTO hitl_policy_state (policy_key, approval_mode, updated_at)
+            VALUES (?, ?, CURRENT_TIMESTAMP)
+            """;
+
+    private static final String CHECK_ALLOWLIST_SQL = """
+            SELECT COUNT(*) FROM hitl_conversation_allowlists
+            WHERE conversation_id = ? AND tool_name = ?
+            """;
+
+    private static final String INSERT_ALLOWLIST_SQL = """
+            INSERT INTO hitl_conversation_allowlists (conversation_id, tool_name, granted_at)
+            VALUES (?, ?, CURRENT_TIMESTAMP)
+            """;
+
+    private static final String DELETE_ALLOWLIST_SQL = """
+            DELETE FROM hitl_conversation_allowlists WHERE conversation_id = ?
+            """;
+
+    private static final String SELECT_ALLOWLIST_SQL = """
+            SELECT tool_name FROM hitl_conversation_allowlists
+            WHERE conversation_id = ?
+            ORDER BY granted_at ASC, tool_name ASC
+            """;
 
     private final HitlProperties properties;
-    private final AtomicReference<ApprovalMode> modeRef;
-    private final AtomicReference<Map<String, Set<String>>> conversationAllowlists =
-            new AtomicReference<>(Map.of());
+    private final JdbcTemplate jdbcTemplate;
 
-    DefaultToolApprovalPolicy(HitlProperties properties) {
+    DefaultToolApprovalPolicy(HitlProperties properties, JdbcTemplate jdbcTemplate) {
         this.properties = properties;
-        this.modeRef = new AtomicReference<>(properties.mode());
+        this.jdbcTemplate = jdbcTemplate;
     }
 
     @Override
@@ -39,60 +71,56 @@ class DefaultToolApprovalPolicy implements ToolApprovalPolicy {
         if (toolName == null || toolName.isBlank()) return true;
         if (this.properties.exemptInternalTools().contains(toolName)) return false;
         String convId = HitlConversationContext.current();
-        if (this.conversationAllowlists.get().getOrDefault(convId, Set.of()).contains(toolName)) return false;
-        ApprovalMode current = this.modeRef.get();
-        return current != ApprovalMode.RISK_BASED || !readOnlyHint || !this.properties.autoApprovedReadOnlyTools().contains(toolName);
+        Integer count = this.jdbcTemplate.queryForObject(CHECK_ALLOWLIST_SQL, Integer.class, convId, toolName);
+        if (count != null && count > 0) return false;
+        ApprovalMode current = currentMode();
+        return current != ApprovalMode.RISK_BASED
+                || !readOnlyHint
+                || !this.properties.autoApprovedReadOnlyTools().contains(toolName);
     }
 
     @Override
     public ApprovalMode currentMode() {
-        return this.modeRef.get();
+        List<String> modes = this.jdbcTemplate.queryForList(SELECT_MODE_SQL, String.class, DEFAULT_POLICY_KEY);
+        if (modes.isEmpty() || modes.getFirst() == null || modes.getFirst().isBlank()) {
+            return this.properties.mode();
+        }
+        return ApprovalMode.valueOf(modes.getFirst());
     }
 
     @Override
     public void setMode(ApprovalMode mode) {
-        if (mode != null) this.modeRef.set(mode);
+        if (mode == null) return;
+        int updated = this.jdbcTemplate.update(UPDATE_MODE_SQL, mode.name(), DEFAULT_POLICY_KEY);
+        if (updated == 0) {
+            try {
+                this.jdbcTemplate.update(INSERT_MODE_SQL, DEFAULT_POLICY_KEY, mode.name());
+            } catch (DuplicateKeyException ignored) {
+                this.jdbcTemplate.update(UPDATE_MODE_SQL, mode.name(), DEFAULT_POLICY_KEY);
+            }
+        }
     }
 
     @Override
     public void allowForSession(String toolName) {
         if (toolName == null || toolName.isBlank()) return;
-        String trimmed = toolName.trim();
         String convId = HitlConversationContext.current();
-        this.conversationAllowlists.updateAndGet(current -> {
-            LinkedHashMap<String, Set<String>> next = new LinkedHashMap<>(current.size() + 1, 0.75f, true);
-            next.putAll(current);
-            Set<String> existing = next.getOrDefault(convId, Set.of());
-            if (existing.contains(trimmed)) return current;
-            Set<String> updatedTools = new LinkedHashSet<>(existing);
-            updatedTools.add(trimmed);
-            next.put(convId, Collections.unmodifiableSet(updatedTools));
-            while (next.size() > MAX_TRACKED_CONVERSATIONS) {
-                var it = next.entrySet().iterator();
-                if (it.hasNext()) {
-                    it.next();
-                    it.remove();
-                } else {
-                    break;
-                }
-            }
-            return Collections.unmodifiableMap(next);
-        });
+        try {
+            this.jdbcTemplate.update(INSERT_ALLOWLIST_SQL, convId, toolName.trim());
+        } catch (DuplicateKeyException ignored) {
+            // Already allowlisted for this conversation.
+        }
     }
 
     @Override
     public void resetSessionAllowlist() {
-        String convId = HitlConversationContext.current();
-        this.conversationAllowlists.updateAndGet(current -> {
-            if (!current.containsKey(convId)) return current;
-            LinkedHashMap<String, Set<String>> next = new LinkedHashMap<>(current);
-            next.remove(convId);
-            return Collections.unmodifiableMap(next);
-        });
+        this.jdbcTemplate.update(DELETE_ALLOWLIST_SQL, HitlConversationContext.current());
     }
 
     @Override
     public Set<String> sessionAllowlist() {
-        return this.conversationAllowlists.get().getOrDefault(HitlConversationContext.current(), Set.of());
+        return new LinkedHashSet<>(this.jdbcTemplate.queryForList(
+                SELECT_ALLOWLIST_SQL, String.class, HitlConversationContext.current()
+        ));
     }
 }

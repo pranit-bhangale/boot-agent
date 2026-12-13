@@ -15,6 +15,7 @@ import com.boot.agent.security.api.TokenProvider;
 import com.boot.agent.security.api.TokenProvider.TokenStatus;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotNull;
+import lombok.Builder;
 import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.http.HttpStatus;
@@ -38,7 +39,7 @@ import java.util.Set;
  */
 @RestController
 @RequestMapping("/api/v1/admin")
-@PreAuthorize("hasRole('ADMIN')")
+@PreAuthorize("hasRole('AGENT_CLIENT') and hasAuthority('SCOPE_mcp:tools:read')")
 @RequiredArgsConstructor
 class McpAdminController {
 
@@ -73,6 +74,7 @@ class McpAdminController {
         return ResponseEntity.ok(this.catalogService.listPromptsAsync().join());
     }
 
+    @PreAuthorize("hasRole('AGENT_CLIENT') and hasAuthority('SCOPE_mcp:tools:execute')")
     @PostMapping("/hitl/policy/mode")
     ResponseEntity<PolicyView> setMode(@RequestParam ApprovalMode mode) {
         this.approvalPolicy.setMode(mode);
@@ -84,6 +86,7 @@ class McpAdminController {
         return ResponseEntity.ok(currentPolicyView());
     }
 
+    @PreAuthorize("hasRole('AGENT_CLIENT') and hasAuthority('SCOPE_mcp:tools:execute')")
     @PostMapping("/hitl/policy/reset")
     ResponseEntity<PolicyView> resetAllowlist() {
         this.approvalPolicy.resetSessionAllowlist();
@@ -96,6 +99,7 @@ class McpAdminController {
         return ResponseEntity.ok(service != null ? service.listPending() : List.of());
     }
 
+    @PreAuthorize("hasRole('AGENT_CLIENT') and hasAuthority('SCOPE_mcp:tools:execute')")
     @PostMapping("/hitl/decisions/{toolCallId}")
     ResponseEntity<DecisionResult> submitDecision(
             @PathVariable String toolCallId,
@@ -115,11 +119,18 @@ class McpAdminController {
         if (!applied) {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Pending toolCallId not found.");
         }
-        return ResponseEntity.ok(new DecisionResult(toolCallId, payload.action(), true));
+        return ResponseEntity.ok(DecisionResult.builder()
+                .toolCallId(toolCallId)
+                .action(payload.action())
+                .applied(true)
+                .build());
     }
 
     private PolicyView currentPolicyView() {
-        return new PolicyView(this.approvalPolicy.currentMode(), this.approvalPolicy.sessionAllowlist());
+        return PolicyView.builder()
+                .mode(this.approvalPolicy.currentMode())
+                .sessionAllowlist(this.approvalPolicy.sessionAllowlist())
+                .build();
     }
 
     enum DecisionAction {
@@ -129,12 +140,15 @@ class McpAdminController {
         ABORT
     }
 
+    @Builder
     record DecisionPayload(@NotNull DecisionAction action, String reason) {
     }
 
+    @Builder
     record DecisionResult(String toolCallId, DecisionAction action, boolean applied) {
     }
 
+    @Builder
     record PolicyView(ApprovalMode mode, Set<String> sessionAllowlist) {
     }
 }

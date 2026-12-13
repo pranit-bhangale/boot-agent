@@ -3,7 +3,7 @@ package com.boot.analytics.query.internal;
 import com.boot.analytics.query.api.HttpQuery;
 import jakarta.servlet.http.HttpServletRequest;
 import org.jspecify.annotations.NonNull;
-import org.jspecify.annotations.NullMarked;
+import org.jspecify.annotations.Nullable;
 import org.springframework.web.cors.CorsUtils;
 import org.springframework.web.servlet.mvc.condition.AbstractRequestCondition;
 
@@ -29,22 +29,22 @@ final class HttpQueryMethodCondition extends AbstractRequestCondition<HttpQueryM
     }
 
     @Override
-    protected @NullMarked Collection<String> getContent() {
+    protected @NonNull Collection<String> getContent() {
         return Set.of(this.httpMethod);
     }
 
     @Override
-    protected @NullMarked String getToStringInfix() {
+    protected @NonNull String getToStringInfix() {
         return " && ";
     }
 
     @Override
-    public @NullMarked HttpQueryMethodCondition combine(HttpQueryMethodCondition other) {
+    public @NonNull HttpQueryMethodCondition combine(@NonNull HttpQueryMethodCondition other) {
         return this.httpMethod.equalsIgnoreCase(other.httpMethod) ? this : other;
     }
 
     @Override
-    public HttpQueryMethodCondition getMatchingCondition(@NonNull HttpServletRequest request) {
+    public @Nullable HttpQueryMethodCondition getMatchingCondition(@NonNull HttpServletRequest request) {
         if (CorsUtils.isPreFlightRequest(request)) {
             String requestedMethod = request.getHeader("Access-Control-Request-Method");
             return this.httpMethod.equalsIgnoreCase(requestedMethod) ? this : null;
@@ -53,7 +53,7 @@ final class HttpQueryMethodCondition extends AbstractRequestCondition<HttpQueryM
     }
 
     @Override
-    public int compareTo(HttpQueryMethodCondition other, @NonNull HttpServletRequest request) {
+    public int compareTo(@NonNull HttpQueryMethodCondition other, @NonNull HttpServletRequest request) {
         return this.httpMethod.compareToIgnoreCase(other.httpMethod);
     }
 }

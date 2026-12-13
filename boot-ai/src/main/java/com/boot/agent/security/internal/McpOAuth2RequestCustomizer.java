@@ -32,13 +32,13 @@ class McpOAuth2RequestCustomizer implements McpSyncHttpClientRequestCustomizer {
     ) {
         Optional<String> token = this.tokenProvider.resolveBearerToken(this.properties.mcpRegistrationId());
         if (token.isPresent()) {
-            builder.header("Authorization", "Bearer " + token.get());
+            builder.header("Authorization", "Bearer %s".formatted(token.get()));
         } else if (this.properties.requireMcpAuthToken()) {
             log.error("[SECURITY] [MCP-NO-TOKEN] Fail-closed: unable to resolve OAuth2 token for registration={}",
                     this.properties.mcpRegistrationId());
-            throw new IllegalStateException(
-                    "Fail-closed: unable to acquire OAuth2 Bearer token for MCP registration '" + this.properties.mcpRegistrationId() + "'."
-            );
+            throw new IllegalStateException("""
+                    Fail-closed: unable to acquire OAuth2 Bearer token for MCP registration '%s'.\
+                    """.formatted(this.properties.mcpRegistrationId()));
         }
     }
 }

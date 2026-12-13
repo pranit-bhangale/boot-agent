@@ -7,7 +7,7 @@ import java.time.Instant;
 /**
  * Execution metadata attached to every MCP envelope for observability and diagnostics.
  */
-@Builder(toBuilder = true)
+@Builder
 public record ExecutionMeta(
         String traceId,
         String connectorId,

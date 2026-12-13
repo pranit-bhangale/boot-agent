@@ -1,6 +1,7 @@
 package com.boot.agent.guardrail.api;
 
 import jakarta.validation.constraints.Min;
+import lombok.Builder;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.boot.context.properties.bind.DefaultValue;
 import org.springframework.validation.annotation.Validated;
@@ -11,6 +12,7 @@ import java.util.List;
  * Strongly-typed, validated configuration for 4-phase AI guardrails ({@code INPUT}, {@code TOOL_CALL},
  * {@code TOOL_RESULT}, {@code OUTPUT}). Secure by default.
  */
+@Builder
 @Validated
 @ConfigurationProperties(prefix = "boot.agent.guardrail")
 public record GuardrailProperties(
@@ -49,6 +51,7 @@ public record GuardrailProperties(
         };
     }
 
+    @Builder
     public record Scope(
             @DefaultValue("false") boolean enabled,
             @DefaultValue("false") boolean requireTopicKeyword,
@@ -65,7 +68,12 @@ public record GuardrailProperties(
         }
 
         public static Scope disabled() {
-            return new Scope(false, false, 6, List.of(), List.of(), List.of(), "Request is outside the configured agent scope.");
+            return Scope.builder()
+                    .enabled(false)
+                    .requireTopicKeyword(false)
+                    .followUpMaxWords(6)
+                    .message("Request is outside the configured agent scope.")
+                    .build();
         }
     }
 }

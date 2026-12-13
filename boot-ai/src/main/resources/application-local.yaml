@@ -2,13 +2,31 @@ server:
   port: ${SERVER_PORT:8080}
 
 spring:
+  datasource:
+    url: ${POSTGRES_URL:jdbc:postgresql://localhost:5432/boot_ai}
+    username: ${POSTGRES_USER:boot_agent}
+    password: ${POSTGRES_PASSWORD:boot_agent_local_pass}
+    driver-class-name: org.postgresql.Driver
+    hikari:
+      maximum-pool-size: 10
+      minimum-idle: 2
+      connection-timeout: 5000
+  flyway:
+    enabled: true
+    locations: classpath:db/migration
+  data:
+    redis:
+      host: ${REDIS_HOST:localhost}
+      port: ${REDIS_PORT:6379}
+      password: ${REDIS_PASSWORD:}
+      timeout: 2s
   security:
     oauth2:
       client:
         registration:
           boot-mcp:
             provider: auth-server
-            client-id: ${MCP_CLIENT_ID:client-agent}
+            client-id: ${MCP_CLIENT_ID:boot-ai}
             client-secret: ${MCP_CLIENT_SECRET:local-dev-secret}
             client-authentication-method: client_secret_basic
             authorization-grant-type: client_credentials
@@ -53,22 +71,15 @@ boot:
   auth-check:
     enabled: true
   agent:
-    chat:
-      max-sessions: 1000
-      session-ttl: 30m
-      rate-limit-max-requests: 30
-      rate-limit-window: 60s
-      rate-limit-max-buckets: 5000
-    logging:
-      enabled: true
-      storage-dir: ${TRACE_LOG_DIR:logs/conversations}
-      pretty-print: true
-      kafka-enabled: ${KAFKA_TRACE_ENABLED:true}
-      kafka-topic: ${KAFKA_TRACE_TOPIC:boot.agent.conversation.traces}
+    security:
+      expected-audience: ${MCP_EXPECTED_AUDIENCE:boot-mcp}
+      issuer-uri: ${OAUTH2_ISSUER_URI:http://localhost:9000}
+      jwk-set-uri: ${OAUTH2_JWK_SET_URI:http://localhost:9000/oauth2/jwks}
+      allowed-client-ids: ${MCP_ALLOWED_CLIENT_IDS:boot-ai}
     guardrail:
       allowed-tools:
-        - list_connectors
-        - system_diagnostics
+        - list-connectors
+        - system-diagnostics
         - toolSearchTool
     hitl:
       web-approval-enabled: true

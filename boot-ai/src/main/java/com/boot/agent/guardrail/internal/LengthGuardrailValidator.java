@@ -39,7 +39,7 @@ class LengthGuardrailValidator implements GuardrailValidator {
         if (text == null || text.length() <= limit) return GuardrailResult.success(text);
         String msg = this.properties.violationMessage(phase);
         return GuardrailResult.failure(
-                List.of(new GuardrailViolation(phase, "PAYLOAD_TOO_LONG", "max=" + limit, msg)),
+                List.of(new GuardrailViolation(phase, "PAYLOAD_TOO_LONG", "max=%d".formatted(limit), msg)),
                 msg
         );
     }

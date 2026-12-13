@@ -29,11 +29,11 @@ class AnalyticsAuditListener {
                 "success", String.valueOf(event.success())).increment();
         if (event.success()) {
             this.meters.counter("boot.analytics.tokens.ingested").increment(event.totalTokens());
-            log.info("[ANALYTICS-AUDIT] [INGESTED] traceId={}, conversation={}, spans={}, totalTokens={}",
-                    event.traceId(), event.conversationId(), event.spanCount(), event.totalTokens());
+            log.info("[ANALYTICS-AUDIT] [INGESTED] traceId={}, conversation={}, spans={}, totalTokens={}, at={}",
+                    event.traceId(), event.conversationId(), event.spanCount(), event.totalTokens(), event.timestamp());
         } else {
-            log.warn("[ANALYTICS-AUDIT] [FAILED] traceId={}, conversation={}, error={}",
-                    event.traceId(), event.conversationId(), event.errorDetail());
+            log.warn("[ANALYTICS-AUDIT] [FAILED] traceId={}, conversation={}, error={}, at={}",
+                    event.traceId(), event.conversationId(), event.errorDetail(), event.timestamp());
         }
     }
 }

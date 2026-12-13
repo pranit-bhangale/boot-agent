@@ -38,7 +38,7 @@ class AgentPrompt {
                 .build();
     }
 
-    @PreAuthorize("hasAuthority('" + McpScopes.PROMPTS_READ + "')")
+    @PreAuthorize("hasRole('AGENT_CLIENT') and hasAuthority('" + McpScopes.PROMPTS_READ + "')")
     @McpPrompt(
             name = "connector-workflow",
             title = "Connector Orchestration Prompt",
@@ -59,9 +59,8 @@ class AgentPrompt {
             ) String category
     ) {
         CallerContext caller = this.callerResolver.resolveCurrent();
-        String available = this.registry.listCapabilities()
+        String available = this.registry.listCapabilities(category)
                 .stream()
-                .filter(m -> category == null || category.isBlank() || m.category().equalsIgnoreCase(category.trim()))
                 .map(ConnectorMetadata::id)
                 .collect(Collectors.joining(", "));
         if (available.isBlank()) {
@@ -82,7 +81,7 @@ class AgentPrompt {
         return buildPromptResult("Structured connector workflow prompt", text);
     }
 
-    @PreAuthorize("hasAuthority('" + McpScopes.PROMPTS_READ + "')")
+    @PreAuthorize("hasRole('AGENT_CLIENT') and hasAuthority('" + McpScopes.PROMPTS_READ + "')")
     @McpPrompt(
             name = "diagnostics-brief",
             title = "System Diagnostics Brief",
@@ -98,8 +97,10 @@ class AgentPrompt {
     ) {
         CallerContext caller = this.callerResolver.resolveCurrent();
         String area = (focusArea == null || focusArea.isBlank()) ? "all" : focusArea.trim();
-        String text = "Run the `system-diagnostics` tool with scope='" + area
-                + "' and summarize JVM, memory, and virtual-thread health concisely.";
+        String text = """
+                Run the `system-diagnostics` tool with scope='%s' \
+                and summarize JVM, memory, and virtual-thread health concisely.\
+                """.formatted(area);
 
         this.events.publishEvent(PromptRenderEvent.of("diagnostics-brief", caller.subject()));
         return buildPromptResult("System diagnostics analysis brief", text);

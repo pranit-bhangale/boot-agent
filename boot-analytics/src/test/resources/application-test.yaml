@@ -1,11 +1,18 @@
 spring:
+  security:
+    user:
+      name: test-analytics-admin
+      password: test-analytics-password
+      roles:
+        - ADMIN
   datasource:
-    url: jdbc:ch://localhost:8123/boot_analytics
-    driver-class-name: com.clickhouse.jdbc.ClickHouseDriver
-    username: analytics
-    password: analytics-local-pass
-    hikari:
-      initialization-fail-timeout: -1
+    url: jdbc:h2:mem:boot_analytics_test;MODE=PostgreSQL;DATABASE_TO_LOWER=TRUE;DEFAULT_NULL_ORDERING=HIGH;DB_CLOSE_DELAY=-1
+    driver-class-name: org.h2.Driver
+    username: sa
+    password: ""
+  flyway:
+    enabled: true
+    locations: classpath:db/migration
   kafka:
     bootstrap-servers: ${spring.embedded.kafka.brokers:localhost:9092}
     consumer:
@@ -19,4 +26,9 @@ boot:
     kafka:
       enabled: false
     clickhouse:
+      jdbc-url: jdbc:ch://localhost:8123/boot_analytics
+      username: analytics
+      password: analytics-local-pass
+      database: boot_analytics
       auto-init-schema: false
+      initialization-fail-timeout-ms: -1

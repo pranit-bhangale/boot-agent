@@ -27,7 +27,7 @@ class AuthAuditListener {
                 "boot.auth.tokens.issued",
                 "client", event.clientId(),
                 "grant", event.grantType()).increment();
-        log.info("[AUTH-AUDIT] [TOKEN-ISSUED] client: [{}], grant: [{}], audience: [{}], scopes: [{}]",
-                event.clientId(), event.grantType(), event.audience(), event.scopes());
+        log.info("[AUTH-AUDIT] [TOKEN-ISSUED] client: [{}], grant: [{}], audience: [{}], scopes: [{}], at: [{}]",
+                event.clientId(), event.grantType(), event.audience(), event.scopes(), event.timestamp());
     }
 }

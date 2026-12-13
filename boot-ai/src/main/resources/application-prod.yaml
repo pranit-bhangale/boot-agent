@@ -2,12 +2,26 @@ server:
   port: ${SERVER_PORT:8080}
 
 spring:
+  datasource:
+    url: ${POSTGRES_URL}
+    username: ${POSTGRES_USER}
+    password: ${POSTGRES_PASSWORD}
+    driver-class-name: org.postgresql.Driver
+    hikari:
+      maximum-pool-size: 20
+      minimum-idle: 4
+      connection-timeout: 5000
+  flyway:
+    enabled: true
+    locations: classpath:db/migration
+    validate-on-migrate: true
+  data:
+    redis:
+      host: ${REDIS_HOST}
+      port: ${REDIS_PORT:6379}
+      password: ${REDIS_PASSWORD}
+      timeout: 2s
   security:
-    user:
-      name: ${USER}
-      password: ${PASSWORD}
-      roles:
-        - ADMIN
     oauth2:
       client:
         registration:
@@ -55,6 +69,14 @@ spring:
             boot-mcp:
               url: ${MCP_SERVER_URL}
               endpoint: /mcp
+
+boot:
+  agent:
+    security:
+      expected-audience: ${MCP_EXPECTED_AUDIENCE:boot-mcp}
+      issuer-uri: ${OAUTH2_ISSUER_URI}
+      jwk-set-uri: ${OAUTH2_JWK_SET_URI}
+      allowed-client-ids: ${MCP_ALLOWED_CLIENT_IDS:boot-ai}
 
 springdoc:
   api-docs:

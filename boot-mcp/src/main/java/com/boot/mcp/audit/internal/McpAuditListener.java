@@ -2,7 +2,6 @@ package com.boot.mcp.audit.internal;
 
 import com.boot.mcp.prompt.api.PromptRenderEvent;
 import com.boot.mcp.resource.api.ResourceAccessEvent;
-import com.boot.mcp.security.api.SecurityAuditEvent;
 import com.boot.mcp.tool.api.ToolExecutionEvent;
 import io.micrometer.core.instrument.MeterRegistry;
 import lombok.extern.slf4j.Slf4j;
@@ -52,16 +51,5 @@ class McpAuditListener {
                 "boot.mcp.prompt.renders",
                 "prompt", event.promptName()).increment();
         log.info("[AUDIT] [PROMPT] prompt={}, caller={}", event.promptName(), event.callerSubject());
-    }
-
-    @Async
-    @EventListener
-    void onSecurityEvent(SecurityAuditEvent event) {
-        this.meters.counter(
-                "boot.mcp.security.events",
-                "action", event.action(),
-                "outcome", event.outcome()).increment();
-        log.info("[AUDIT] [SECURITY] subject={}, clientId={}, action={}, outcome={}, detail={}",
-                event.subject(), event.clientId(), event.action(), event.outcome(), event.detail());
     }
 }

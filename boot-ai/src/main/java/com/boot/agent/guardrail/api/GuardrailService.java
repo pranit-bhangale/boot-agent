@@ -10,8 +10,4 @@ public interface GuardrailService {
     void validateInput(String prompt);
 
     void validateToolCall(String toolName, String argumentsJson);
-
-    void validateToolResult(String toolName, String resultPayload);
-
-    void validateOutput(String response);
 }

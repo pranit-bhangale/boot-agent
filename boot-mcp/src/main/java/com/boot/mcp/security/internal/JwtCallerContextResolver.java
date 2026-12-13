@@ -11,6 +11,7 @@ import org.springframework.stereotype.Component;
 
 import java.util.Collection;
 import java.util.LinkedHashSet;
+import java.util.Locale;
 import java.util.Set;
 
 /**
@@ -26,6 +27,11 @@ class JwtCallerContextResolver implements CallerContextResolver {
         return "unknown";
     }
 
+    private static String normalizeRole(String raw) {
+        String upper = raw.trim().toUpperCase(Locale.ROOT);
+        return upper.startsWith("ROLE_") ? upper : "ROLE_%s".formatted(upper);
+    }
+
     @Override
     public CallerContext resolveCurrent() {
         Authentication auth = SecurityContextHolder.getContext().getAuthentication();
@@ -37,7 +43,6 @@ class JwtCallerContextResolver implements CallerContextResolver {
             if (value == null) continue;
             if (value.startsWith("SCOPE_")) scopes.add(value);
             else if (value.startsWith("ROLE_")) roles.add(value);
-            else scopes.add(value);
         }
         String subject = auth.getName();
         String clientId = "unknown";
@@ -50,7 +55,9 @@ class JwtCallerContextResolver implements CallerContextResolver {
             Object rolesClaim = jwt.getClaims().get("roles");
             if (rolesClaim instanceof Collection<?> col) {
                 for (Object r : col) {
-                    if (r != null) roles.add("ROLE_" + r.toString().toUpperCase());
+                    if (r != null && !r.toString().isBlank()) {
+                        roles.add(normalizeRole(r.toString()));
+                    }
                 }
             }
         }

@@ -30,6 +30,8 @@ class TraceEventDispatcher {
     @EventListener
     void onTraceCompleted(TraceCompletedEvent event) {
         if (event == null || event.trace() == null) return;
+        log.debug("[TRACE-LOG] [DISPATCH] conversation={}, topic={}, publishedAt={}",
+                event.conversationId(), event.kafkaTopic(), event.publishedAt());
         for (TraceSink sink : this.sinks) {
             try {
                 sink.write(event.trace());

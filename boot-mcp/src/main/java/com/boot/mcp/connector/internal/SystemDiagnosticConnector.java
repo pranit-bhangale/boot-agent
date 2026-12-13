@@ -89,7 +89,10 @@ class SystemDiagnosticConnector implements CapabilityConnector<DiagnosticQuery, 
     public CompletableFuture<McpEnvelope<DiagnosticReport>> executeAsync(DiagnosticQuery request, CallerContext caller) {
         DiagnosticQuery effective = request != null
                 ? request : DiagnosticQuery.builder().scope("all").includeParallelProbes(true).build();
-        return this.runner.run(METADATA, effective, caller, q -> q.scope() + ":" + q.includeParallelProbes(), () -> {
+        return this.runner.run(
+                METADATA, effective, caller,
+                q -> "%s:%s".formatted(q.scope(), q.includeParallelProbes()),
+                () -> {
             List<NamedTask<Map<String, Object>>> tasks = buildProbeTasks(effective);
             List<FanOutResult<Map<String, Object>>> results = this.fanOutExecutor
                     .fanOut(tasks, Duration.ofSeconds(5))

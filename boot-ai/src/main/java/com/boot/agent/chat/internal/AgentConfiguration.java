@@ -19,12 +19,14 @@ import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.transaction.support.TransactionTemplate;
 
 import java.util.List;
 
 /**
- * Configures bounded {@link SessionService} and the pre-wired {@link ChatClient} with guardrails,
- * conversation memory, and dynamically discovered MCP {@link ToolCallbackProvider}s.
+ * Configures PostgreSQL-backed {@link SessionService} and the pre-wired {@link ChatClient}
+ * with guardrails, conversation memory, and dynamically discovered MCP {@link ToolCallbackProvider}s.
  */
 @Slf4j
 @Configuration
@@ -42,8 +44,12 @@ class AgentConfiguration {
 
     @Bean
     @ConditionalOnMissingBean
-    SessionRepository sessionRepository(ChatProperties chatProperties) {
-        return new InMemorySessionRepository(chatProperties.maxSessions(), chatProperties.sessionTtl());
+    SessionRepository sessionRepository(
+            JdbcTemplate jdbcTemplate,
+            TransactionTemplate transactionTemplate,
+            ChatProperties chatProperties
+    ) {
+        return new PostgresSessionRepository(jdbcTemplate, transactionTemplate, chatProperties.maxSessions());
     }
 
     @Bean

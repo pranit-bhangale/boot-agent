@@ -3,19 +3,18 @@ package com.boot.agent.mcp.internal;
 import com.boot.agent.mcp.api.McpCatalogService;
 import io.modelcontextprotocol.client.McpSyncClient;
 import io.modelcontextprotocol.spec.McpSchema;
+import jakarta.annotation.PreDestroy;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.security.concurrent.DelegatingSecurityContextExecutorService;
 import org.springframework.stereotype.Service;
 
 import java.util.List;
-import java.util.Map;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
 import java.util.function.Function;
-import java.util.stream.Collectors;
 
 /**
  * Virtual-thread concurrent implementation of {@link McpCatalogService}.
@@ -106,43 +105,9 @@ class DefaultMcpCatalogService implements McpCatalogService {
         });
     }
 
-    @Override
-    public String readResource(String uri) {
-        List<McpSyncClient> clients = this.clientsProvider.getIfAvailable(List::of);
-        McpSchema.ReadResourceRequest request = McpSchema.ReadResourceRequest.builder(uri).build();
-        for (McpSyncClient client : clients) {
-            try {
-                McpSchema.ReadResourceResult res = client.readResource(request);
-                return res.contents().stream()
-                        .filter(McpSchema.TextResourceContents.class::isInstance)
-                        .map(McpSchema.TextResourceContents.class::cast)
-                        .map(McpSchema.TextResourceContents::text)
-                        .collect(Collectors.joining("\n"));
-            } catch (Exception ex) {
-                log.debug("[MCP] readResource uri={} failed on {}: {}", uri, safeServerName(client), ex.getMessage());
-            }
-        }
-        throw new IllegalArgumentException("Resource not found or unreachable: " + uri);
-    }
-
-    @Override
-    public String renderPrompt(String promptName, Map<String, Object> arguments) {
-        List<McpSyncClient> clients = this.clientsProvider.getIfAvailable(List::of);
-        Map<String, Object> safeArgs = arguments != null ? arguments : Map.of();
-        McpSchema.GetPromptRequest request = McpSchema.GetPromptRequest.builder(promptName)
-                .arguments(safeArgs)
-                .build();
-        for (McpSyncClient client : clients) {
-            try {
-                McpSchema.GetPromptResult res = client.getPrompt(request);
-                return res.messages().stream()
-                        .map(m -> m.role() + ": " + (m.content() instanceof McpSchema.TextContent tc ? tc.text() : m.content().toString()))
-                        .collect(Collectors.joining("\n"));
-            } catch (Exception ex) {
-                log.debug("[MCP] getPrompt name={} failed on {}: {}", promptName, safeServerName(client), ex.getMessage());
-            }
-        }
-        throw new IllegalArgumentException("Prompt not found or unreachable: " + promptName);
+    @PreDestroy
+    void shutdown() {
+        this.virtualExecutor.close();
     }
 
     private <T> CompletableFuture<List<T>> fanOut(Function<McpSyncClient, List<T>> query) {
@@ -156,7 +121,7 @@ class DefaultMcpCatalogService implements McpCatalogService {
                             return List.of();
                         }))
                 .toList();
-        return CompletableFuture.allOf(futures.toArray(CompletableFuture[]::new))
+        return CompletableFuture.allOf(futures.toArray(CompletableFuture<?>[]::new))
                 .thenApply(ignored -> futures.stream()
                         .flatMap(f -> f.join().stream())
                         .toList());

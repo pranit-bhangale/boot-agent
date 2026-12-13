@@ -175,14 +175,20 @@ class DefaultAgentChatService implements AgentChatService {
         );
         AtomicBoolean blocked = new AtomicBoolean(false);
 
-        Flux<ServerSentEvent<String>> tokens = chatClient.prompt()
-                .advisors(observer)
-                .advisors(SessionAdvisors.session(convId))
-                .user(prompt)
-                .stream()
-                .content()
-                .map(token -> sse("token", AgentJsonSupport.toJson(token)))
-                .doFinally(ignored -> toolEvents.tryEmitComplete());
+        Flux<ServerSentEvent<String>> tokens = Flux.defer(() -> {
+            HitlConversationContext.set(convId);
+            return chatClient.prompt()
+                    .advisors(observer)
+                    .advisors(SessionAdvisors.session(convId))
+                    .user(prompt)
+                    .stream()
+                    .content()
+                    .map(token -> sse("token", AgentJsonSupport.toJson(token)))
+                    .doFinally(ignored -> {
+                        HitlConversationContext.clear();
+                        toolEvents.tryEmitComplete();
+                    });
+        });
 
         return Flux.concat(
                 Flux.just(sse("session", convId)),

@@ -29,27 +29,22 @@ class ConnectorCatalogResourceConnector implements ResourceConnector<String, Lis
     }
 
     @Override
-    public String uriTemplate() {
-        return "boot://catalog/connectors";
+    public Class<String> queryType() {
+        return String.class;
     }
 
     @Override
-    public String mimeType() {
-        return "application/json";
-    }
-
-    @Override
-    public String description() {
-        return "Lists all registered MCP capability connectors, their risk levels, and required OAuth2 scopes.";
+    @SuppressWarnings("unchecked")
+    public Class<List<ConnectorMetadata>> responseType() {
+        return (Class<List<ConnectorMetadata>>) (Class<?>) List.class;
     }
 
     @Override
     public CompletableFuture<McpEnvelope<List<ConnectorMetadata>>> fetchAsync(String filterCategory, CallerContext caller) {
+        String normalized = (filterCategory == null || filterCategory.isBlank()) ? null : filterCategory.trim();
         List<ConnectorMetadata> all = this.capabilityConnectors.stream()
                 .map(CapabilityConnector::metadata)
-                .filter(meta -> filterCategory == null
-                        || filterCategory.isBlank()
-                        || meta.category().equalsIgnoreCase(filterCategory.trim()))
+                .filter(meta -> normalized == null || meta.category().equalsIgnoreCase(normalized))
                 .toList();
         ExecutionMeta execMeta = ExecutionMeta.of("", id(), 0L, false);
         return CompletableFuture.completedFuture(McpEnvelope.success(id(), all.size(), all, execMeta));

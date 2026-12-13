@@ -8,6 +8,7 @@ import com.boot.agent.logging.api.Trace.HitlTraceSummary;
 import com.boot.agent.logging.api.Trace.TokenUsageSummary;
 import com.boot.agent.logging.api.TraceSpan;
 import io.opentelemetry.api.trace.Span;
+import lombok.Builder;
 
 import java.time.Duration;
 import java.time.Instant;
@@ -49,8 +50,15 @@ final class TraceContextHolder {
         stack.clear();
         Map<String, Object> rootAttrs = new LinkedHashMap<>();
         rootAttrs.put("channel", channel);
-        if (props.includePrompts() && safePrompt != null) rootAttrs.put("promptLength", userPrompt.length());
-        stack.push(new SpanFrame(rootSpanId, null, SpanType.CHAT_TURN, "chat-turn", Instant.now(), rootAttrs));
+        if (props.includePrompts() && userPrompt != null) rootAttrs.put("promptLength", userPrompt.length());
+        stack.push(SpanFrame.builder()
+                .spanId(rootSpanId)
+                .parentSpanId(null)
+                .type(SpanType.CHAT_TURN)
+                .name("chat-turn")
+                .startTime(Instant.now())
+                .attributes(rootAttrs)
+                .build());
         return session;
     }
 
@@ -70,7 +78,7 @@ final class TraceContextHolder {
     static String truncate(String text, int maxChars) {
         if (text == null) return null;
         if (text.length() <= maxChars) return text;
-        return text.substring(0, maxChars) + "...[TRUNCATED]";
+        return "%s...[TRUNCATED]".formatted(text.substring(0, maxChars));
     }
 
     static TraceSession current() {
@@ -95,10 +103,14 @@ final class TraceContextHolder {
         if (session == null) return null;
         Deque<SpanFrame> stack = FRAME_STACK.get();
         String parentSpanId = stack.peek() != null ? stack.peek().spanId() : session.rootSpanId();
-        SpanFrame frame = new SpanFrame(
-                newSpanId(), parentSpanId, type, name, Instant.now(),
-                initialAttrs != null ? new LinkedHashMap<>(initialAttrs) : new LinkedHashMap<>()
-        );
+        SpanFrame frame = SpanFrame.builder()
+                .spanId(newSpanId())
+                .parentSpanId(parentSpanId)
+                .type(type)
+                .name(name)
+                .startTime(Instant.now())
+                .attributes(initialAttrs != null ? new LinkedHashMap<>(initialAttrs) : new LinkedHashMap<>())
+                .build();
         stack.push(frame);
         return frame;
     }
@@ -106,13 +118,6 @@ final class TraceContextHolder {
     static SpanType peekSpanType() {
         SpanFrame top = FRAME_STACK.get().peek();
         return top != null ? top.type() : null;
-    }
-
-    static String currentParentSpanId() {
-        TraceSession session = ACTIVE_SESSION.get();
-        if (session == null) return null;
-        SpanFrame top = FRAME_STACK.get().peek();
-        return top != null ? top.spanId() : session.rootSpanId();
     }
 
     static void popSpan(SpanFrame expectedFrame, String status, Map<String, Object> extraAttrs) {
@@ -226,6 +231,7 @@ final class TraceContextHolder {
                 .build();
     }
 
+    @Builder
     record SpanFrame(
             String spanId,
             String parentSpanId,

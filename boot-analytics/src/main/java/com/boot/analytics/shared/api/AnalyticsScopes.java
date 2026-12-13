@@ -9,5 +9,4 @@ public final class AnalyticsScopes {
     }
 
     public static final String ANALYTICS_READ = "SCOPE_analytics:read";
-    public static final String ANALYTICS_WRITE = "SCOPE_analytics:write";
 }

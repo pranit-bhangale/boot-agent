@@ -47,7 +47,11 @@ class HttpQueryLiveServerTests {
     void realHttpQueryRequestOverEmbeddedTomcatReturnsDatabaseLogs() throws Exception {
         Jwt jwt = Jwt.withTokenValue("live-token")
                 .header("alg", "RS256")
-                .subject("analytics-reader")
+                .subject("analytics-admin")
+                .audience(List.of("boot-analytics"))
+                .claim("azp", "analytics-admin")
+                .claim("client_id", "analytics-admin")
+                .claim("roles", List.of("ADMIN"))
                 .claim("scope", "analytics:read")
                 .issuedAt(Instant.now())
                 .expiresAt(Instant.now().plusSeconds(300))

@@ -26,20 +26,12 @@ class McpProblemDetailHandler {
 
     @ExceptionHandler(ConnectorException.class)
     ProblemDetail handleConnectorException(ConnectorException ex) {
-        HttpStatus status = switch (ex.getErrorCode()) {
-            case VALIDATION_FAILED -> HttpStatus.BAD_REQUEST;
-            case UNAUTHORIZED -> HttpStatus.FORBIDDEN;
-            case NOT_FOUND -> HttpStatus.NOT_FOUND;
-            case RATE_LIMITED -> HttpStatus.TOO_MANY_REQUESTS;
-            case TIMEOUT -> HttpStatus.GATEWAY_TIMEOUT;
-            case UPSTREAM_ERROR -> HttpStatus.BAD_GATEWAY;
-        };
         log.warn("[SECURITY] [CONNECTOR-ERROR] code={}, connector={}, reason={}",
                 ex.getErrorCode(), ex.getConnectorId(), ex.getMessage());
         String safeDetail = ex.getErrorCode() == ConnectorException.ErrorCode.VALIDATION_FAILED
                 ? "Connector request validation failed."
                 : "Connector request could not be completed.";
-        ProblemDetail pd = ProblemDetail.forStatusAndDetail(status, safeDetail);
+        ProblemDetail pd = ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST, safeDetail);
         pd.setTitle(ex.getErrorCode().name());
         return pd;
     }

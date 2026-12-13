@@ -49,7 +49,7 @@ class TopicScopeGuardrailValidator implements GuardrailValidator {
             String alternation = flattened.stream()
                     .map(TopicScopeGuardrailValidator::compileTopicRegex)
                     .collect(Collectors.joining("|"));
-            this.allowedTopicsPattern = Pattern.compile("(?<![\\p{L}\\p{N}_])(" + alternation + ")",
+            this.allowedTopicsPattern = Pattern.compile("(?<![\\p{L}\\p{N}_])(%s)".formatted(alternation),
                     Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE);
         } else {
             this.allowedTopicsPattern = null;

@@ -5,6 +5,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.MediaType;
+import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
@@ -12,8 +13,7 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.httpBasic;
-import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -77,11 +77,35 @@ class PublicChatWebSecurityTests {
                 .andExpect(status().isUnauthorized());
 
         mockMvc.perform(get("/api/v1/admin/hitl/policy")
-                        .with(user("viewer").roles("USER")))
+                        .with(jwt().authorities(new SimpleGrantedAuthority("ROLE_USER"))))
                 .andExpect(status().isForbidden());
 
         mockMvc.perform(get("/api/v1/admin/hitl/policy")
-                        .with(httpBasic("test-admin", "test-admin-password")))
+                        .with(jwt().authorities(new SimpleGrantedAuthority("SCOPE_mcp:tools:read"))))
+                .andExpect(status().isForbidden());
+
+        mockMvc.perform(get("/api/v1/admin/hitl/policy")
+                        .with(jwt().authorities(new SimpleGrantedAuthority("ROLE_AGENT_CLIENT"))))
+                .andExpect(status().isForbidden());
+
+        mockMvc.perform(get("/api/v1/admin/hitl/policy")
+                        .with(jwt().authorities(
+                                new SimpleGrantedAuthority("ROLE_AGENT_CLIENT"),
+                                new SimpleGrantedAuthority("SCOPE_mcp:tools:read"))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.mode").value("RISK_BASED"));
+
+        mockMvc.perform(post("/api/v1/admin/hitl/policy/reset")
+                        .with(jwt().authorities(
+                                new SimpleGrantedAuthority("ROLE_AGENT_CLIENT"),
+                                new SimpleGrantedAuthority("SCOPE_mcp:tools:read"))))
+                .andExpect(status().isForbidden());
+
+        mockMvc.perform(post("/api/v1/admin/hitl/policy/reset")
+                        .with(jwt().authorities(
+                                new SimpleGrantedAuthority("ROLE_AGENT_CLIENT"),
+                                new SimpleGrantedAuthority("SCOPE_mcp:tools:read"),
+                                new SimpleGrantedAuthority("SCOPE_mcp:tools:execute"))))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.mode").value("RISK_BASED"));
     }

@@ -1,57 +1,69 @@
 package com.boot.agent.logging.internal;
 
 import com.boot.agent.logging.api.LoggingProperties;
+import org.springframework.dao.DuplicateKeyException;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Component;
+import org.springframework.transaction.support.TransactionTemplate;
 
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.util.Collections;
-import java.util.LinkedHashMap;
-import java.util.Map;
-import java.util.concurrent.atomic.AtomicInteger;
-import java.util.concurrent.atomic.AtomicReference;
+import java.util.Objects;
 import java.util.stream.Stream;
 
 /**
- * Maintains per-conversation monotonic turn sequence numbers in a bounded {@link AtomicReference} map.
+ * Maintains per-conversation monotonic turn sequence numbers in PostgreSQL ({@code agent_turn_sequences})
+ * so horizontal replicas produce collision-free turn numbering.
  */
 @Component
 class TraceTurnSequenceStore {
 
-    private static final int MAX_TRACKED_CONVERSATIONS = 2000;
+    private static final String INCREMENT_SQL = """
+            UPDATE agent_turn_sequences
+            SET last_sequence = last_sequence + 1, updated_at = CURRENT_TIMESTAMP
+            WHERE conversation_id = ?
+            """;
+
+    private static final String INSERT_SQL = """
+            INSERT INTO agent_turn_sequences (conversation_id, last_sequence, updated_at)
+            VALUES (?, ?, CURRENT_TIMESTAMP)
+            """;
+
+    private static final String SELECT_SQL = """
+            SELECT last_sequence FROM agent_turn_sequences WHERE conversation_id = ?
+            """;
 
     private final LoggingProperties properties;
-    private final AtomicReference<Map<String, AtomicInteger>> counters = new AtomicReference<>(Map.of());
+    private final JdbcTemplate jdbcTemplate;
+    private final TransactionTemplate transactionTemplate;
 
-    TraceTurnSequenceStore(LoggingProperties properties) {
+    TraceTurnSequenceStore(
+            LoggingProperties properties,
+            JdbcTemplate jdbcTemplate,
+            TransactionTemplate transactionTemplate
+    ) {
         this.properties = properties;
+        this.jdbcTemplate = jdbcTemplate;
+        this.transactionTemplate = transactionTemplate;
     }
 
     int nextTurnSequence(String conversationId) {
         String key = (conversationId == null || conversationId.isBlank()) ? "unknown" : conversationId.trim();
-        AtomicInteger counter = this.counters.get().get(key);
-        if (counter == null) {
-            int seed = countExistingTurnsOnDisk(key);
-            Map<String, AtomicInteger> updated = this.counters.updateAndGet(current -> {
-                if (current.containsKey(key)) return current;
-                LinkedHashMap<String, AtomicInteger> next = new LinkedHashMap<>(current.size() + 1, 0.75f, true);
-                next.putAll(current);
-                while (next.size() >= MAX_TRACKED_CONVERSATIONS) {
-                    var it = next.entrySet().iterator();
-                    if (it.hasNext()) {
-                        it.next();
-                        it.remove();
-                    } else {
-                        break;
-                    }
+        Integer next = this.transactionTemplate.execute(status -> {
+            int updated = this.jdbcTemplate.update(INCREMENT_SQL, key);
+            if (updated == 0) {
+                int seed = countExistingTurnsOnDisk(key) + 1;
+                try {
+                    this.jdbcTemplate.update(INSERT_SQL, key, seed);
+                    return seed;
+                } catch (DuplicateKeyException ignored) {
+                    this.jdbcTemplate.update(INCREMENT_SQL, key);
                 }
-                next.put(key, new AtomicInteger(seed));
-                return Collections.unmodifiableMap(next);
-            });
-            counter = updated.get(key);
-        }
-        return counter.incrementAndGet();
+            }
+            return this.jdbcTemplate.queryForObject(SELECT_SQL, Integer.class, key);
+        });
+        return Objects.requireNonNullElse(next, 1);
     }
 
     private int countExistingTurnsOnDisk(String conversationId) {

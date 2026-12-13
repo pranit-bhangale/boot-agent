@@ -6,6 +6,7 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
+import lombok.Builder;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.codec.ServerSentEvent;
@@ -36,7 +37,9 @@ class ChatController {
     @PostMapping("/session")
     ResponseEntity<SessionCreated> createSession(HttpServletRequest request) {
         this.rateLimiter.checkAllowed(clientKey(request));
-        return ResponseEntity.ok(new SessionCreated(this.chatService.createConversation()));
+        return ResponseEntity.ok(SessionCreated.builder()
+                .conversationId(this.chatService.createConversation())
+                .build());
     }
 
     @PostMapping
@@ -73,12 +76,14 @@ class ChatController {
         return request != null ? request.getRemoteAddr() : "anonymous";
     }
 
+    @Builder
     record ChatPayload(
             @NotBlank @Size(max = 4000) String message,
             @Size(max = 64) String conversationId
     ) {
     }
 
+    @Builder
     record SessionCreated(String conversationId) {
     }
 }

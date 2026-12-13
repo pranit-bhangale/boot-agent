@@ -1,5 +1,6 @@
 package com.boot.agent.chat.internal;
 
+import lombok.Builder;
 import lombok.extern.slf4j.Slf4j;
 import org.jspecify.annotations.NonNull;
 import org.springframework.ai.chat.client.ChatClientRequest;
@@ -61,7 +62,12 @@ class ToolCallObservingAdvisor implements CallAdvisor, StreamAdvisor {
                 .forEach(resp -> {
                     String id = StringUtils.hasText(resp.id()) ? resp.id() : resp.name();
                     log.debug("[CHAT] [TOOL-COMPLETED] tool={}, bytes={}", resp.name(), resp.responseData().length());
-                    this.listener.accept(new ToolEvent(id, resp.name(), Phase.COMPLETED, resp.responseData()));
+                    this.listener.accept(ToolEvent.builder()
+                            .id(id)
+                            .name(resp.name())
+                            .phase(Phase.COMPLETED)
+                            .responseData(resp.responseData())
+                            .build());
                 });
     }
 
@@ -81,7 +87,11 @@ class ToolCallObservingAdvisor implements CallAdvisor, StreamAdvisor {
                 .forEach(tc -> {
                     String id = StringUtils.hasText(tc.id()) ? tc.id() : tc.name();
                     log.debug("[CHAT] [TOOL-STARTED] tool={}", tc.name());
-                    this.listener.accept(new ToolEvent(id, tc.name(), Phase.STARTED, null));
+                    this.listener.accept(ToolEvent.builder()
+                            .id(id)
+                            .name(tc.name())
+                            .phase(Phase.STARTED)
+                            .build());
                 });
     }
 
@@ -100,6 +110,7 @@ class ToolCallObservingAdvisor implements CallAdvisor, StreamAdvisor {
         COMPLETED
     }
 
+    @Builder
     record ToolEvent(String id, String name, Phase phase, String responseData) {
     }
 }

@@ -8,8 +8,8 @@ Modular-monolith Web AI Agent + MCP Server + OAuth 2.1 Authorization Server + Ka
 | :--- | :--- | :--- | :--- |
 | **`boot-authorization`** | `9000` | OAuth 2.1 / OIDC Authorization Server | Issues audience-scoped RS256 JWTs (`boot-mcp`, `boot-analytics`) via `client_credentials` |
 | **`boot-mcp`** | `8081` | Stateless OAuth2 Resource Server (`aud=boot-mcp`) | Hosts `@PreAuthorize`-protected MCP tools, resources, and prompts over Streamable HTTP (`/mcp`) |
-| **`boot-ai`** | `8080` | Public Web Chat API + HTTP Basic `/api/v1/admin/**` | Public Chat UI/REST/SSE + 4-phase Guardrails + Per-conversation HITL + AOP/`ThreadLocal` JSON & Kafka tracing |
-| **`boot-analytics`** | `8082` | Stateless OAuth2 Resource Server (`aud=boot-analytics`) | Consumes `boot.agent.conversation.traces` from Kafka, writes turns & parent–child spans to ClickHouse, exposes `/api/v1/analytics/**` + Actuator + OpenTelemetry |
+| **`boot-ai`** | `8080` | Public Web Chat API + OAuth2 JWT `/api/v1/admin/**` (`ROLE_AGENT_CLIENT`) | Public Chat UI/REST/SSE + 4-phase Guardrails + Per-conversation HITL + AOP/`ThreadLocal` JSON & Kafka tracing |
+| **`boot-analytics`** | `8082` | Stateless OAuth2 Resource Server (`aud=boot-analytics`, `ROLE_ADMIN`) + HTTP Basic Admin | Consumes `boot.agent.conversation.traces` from Kafka, writes turns & parent–child spans to ClickHouse, exposes `/api/v1/analytics/**` + Actuator + OpenTelemetry |
 
 ## Infrastructure (Docker Compose: Kafka + ClickHouse + UIs)
 
@@ -50,4 +50,4 @@ docker compose up -d
    ```
 5. Open `http://localhost:8080/` or call `POST http://localhost:8080/api/v1/chat`:
    - Each completed turn writes `logs/conversations/<conversationId>/turn-XXXX-<traceId>.json` **and** publishes to Kafka `boot.agent.conversation.traces` -> persisted into `boot_analytics.agent_conversation_turns` & `boot_analytics.agent_trace_spans`.
-   - Query analytics via `boot-analytics` (`GET /api/v1/analytics/summary`, `/conversations/{id}/turns`, `/traces/{traceId}`) using an `analytics-reader` OAuth2 token (`aud=boot-analytics`, `scope=analytics:read`).
+   - Query analytics via `boot-analytics` (`GET /api/v1/analytics/summary`, `/conversations/{id}/turns`, `/traces/{traceId}`) using an `analytics-admin` OAuth2 token (`aud=boot-analytics`, `scope=analytics:read`, `roles=[ADMIN]`).

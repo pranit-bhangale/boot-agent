@@ -7,6 +7,7 @@ import com.boot.agent.guardrail.api.GuardrailService;
 import com.boot.agent.guardrail.api.GuardrailViolation;
 import com.boot.agent.guardrail.api.GuardrailViolationException;
 import com.boot.agent.guardrail.api.ValidationPhase;
+import jakarta.annotation.PreDestroy;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.core.annotation.AnnotationAwareOrderComparator;
@@ -106,6 +107,11 @@ class GuardrailServiceImpl implements GuardrailService {
         enforce(prompt, ValidationPhase.INPUT);
     }
 
+    @PreDestroy
+    void shutdown() {
+        this.virtualExecutor.close();
+    }
+
     @Override
     public void validateToolCall(String toolName, String argumentsJson) {
         if (this.properties.enabled() && !this.properties.allowedTools().isEmpty()) {
@@ -118,17 +124,7 @@ class GuardrailServiceImpl implements GuardrailService {
                 throw new GuardrailViolationException(ValidationPhase.TOOL_CALL, List.of(violation), msg);
             }
         }
-        enforce(toolName + " " + (argumentsJson != null ? argumentsJson : ""), ValidationPhase.TOOL_CALL);
-    }
-
-    @Override
-    public void validateToolResult(String toolName, String resultPayload) {
-        enforce(resultPayload != null ? resultPayload : "", ValidationPhase.TOOL_RESULT);
-    }
-
-    @Override
-    public void validateOutput(String response) {
-        enforce(response, ValidationPhase.OUTPUT);
+        enforce("%s %s".formatted(toolName, argumentsJson != null ? argumentsJson : ""), ValidationPhase.TOOL_CALL);
     }
 
     private void enforce(String text, ValidationPhase phase) {

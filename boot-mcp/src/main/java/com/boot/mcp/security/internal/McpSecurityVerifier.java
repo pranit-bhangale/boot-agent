@@ -40,26 +40,31 @@ class McpSecurityVerifier {
             errors.add("clock-skew must be between 0 and 2 minutes");
         if (p.allowedClientIds().stream().distinct().count() != p.allowedClientIds().size())
             errors.add("allowed-client-ids contains duplicates");
-        if (!errors.isEmpty())
-            throw new IllegalStateException("Invalid boot.mcp.security configuration ("
-                    + errors.size() + " problem(s)):\n - " + String.join("\n - ", errors));
+        if (!errors.isEmpty()) {
+            throw new IllegalStateException("""
+                    Invalid boot.mcp.security configuration (%d problem(s)):
+                     - %s\
+                    """.formatted(errors.size(), String.join("\n - ", errors)));
+        }
     }
 
     private void checkUrl(String name, String value, List<String> errors) {
         try {
             URI uri = URI.create(value);
             if (uri.getHost() == null) {
-                errors.add(name + " has no host");
+                errors.add("%s has no host".formatted(name));
                 return;
             }
             if (!relaxed) {
-                if (!"https".equalsIgnoreCase(uri.getScheme()))
-                    errors.add(name + " must use https outside local/test");
-                if (uri.getHost().equals("localhost") || uri.getHost().equals("127.0.0.1"))
-                    errors.add(name + " must not be localhost outside local/test");
+                if (!"https".equalsIgnoreCase(uri.getScheme())) {
+                    errors.add("%s must use https outside local/test".formatted(name));
+                }
+                if (uri.getHost().equals("localhost") || uri.getHost().equals("127.0.0.1")) {
+                    errors.add("%s must not be localhost outside local/test".formatted(name));
+                }
             }
         } catch (IllegalArgumentException e) {
-            errors.add(name + " is not a valid URI");
+            errors.add("%s is not a valid URI".formatted(name));
         }
     }
 }

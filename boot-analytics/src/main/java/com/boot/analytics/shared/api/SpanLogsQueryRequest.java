@@ -22,23 +22,9 @@ public record SpanLogsQueryRequest(
         String sortDirection,
         @Min(1) @Max(200) Integer limit,
         @Min(0) Integer offset
-) {
-    private static final int DEFAULT_LIMIT = 50;
-    private static final int MAX_LIMIT = 200;
+) implements PageableQuery {
 
     public static SpanLogsQueryRequest empty() {
         return SpanLogsQueryRequest.builder().build();
-    }
-
-    public int resolvedLimit() {
-        return this.limit != null ? Math.clamp(this.limit, 1, MAX_LIMIT) : DEFAULT_LIMIT;
-    }
-
-    public int resolvedOffset() {
-        return this.offset != null ? Math.max(0, this.offset) : 0;
-    }
-
-    public boolean ascending() {
-        return "ASC".equalsIgnoreCase(this.sortDirection);
     }
 }

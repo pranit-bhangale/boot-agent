@@ -16,6 +16,7 @@ import org.springframework.ai.chat.metadata.Usage;
 import org.springframework.ai.chat.model.ChatResponse;
 import org.springframework.ai.chat.model.Generation;
 import org.springframework.ai.model.tool.ToolCallingChatOptions;
+import org.springframework.ai.tool.ToolCallback;
 import org.springframework.core.Ordered;
 import org.springframework.stereotype.Component;
 import reactor.core.publisher.Flux;
@@ -25,7 +26,6 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Objects;
 import java.util.concurrent.atomic.AtomicReference;
 
 /**
@@ -50,7 +50,7 @@ class LlmTraceAdvisorImpl implements TraceAdvisor {
         if (!this.properties.enabled() || session == null) return chain.nextCall(request);
         int iteration = session.llmCalls().get() + 1;
         SpanFrame frame = TraceContextHolder.pushSpan(
-                SpanType.LLM_CALL, "llm-call-" + iteration,
+                SpanType.LLM_CALL, "llm-call-%d".formatted(iteration),
                 buildRequestAttributes(request, iteration)
         );
         try {
@@ -69,10 +69,10 @@ class LlmTraceAdvisorImpl implements TraceAdvisor {
         attrs.put("iteration", iteration);
         attrs.put("messageCount", request.prompt().getInstructions().size());
         if (request.prompt().getOptions() instanceof ToolCallingChatOptions toolOpts) {
-            List<String> toolNames = Objects.requireNonNull(toolOpts.getToolCallbacks())
-                    .stream()
-                    .map(cb -> cb.getToolDefinition().name())
-                    .toList();
+            List<ToolCallback> callbacks = toolOpts.getToolCallbacks();
+            List<String> toolNames = callbacks != null
+                    ? callbacks.stream().map(cb -> cb.getToolDefinition().name()).toList()
+                    : List.of();
             attrs.put("toolsAvailableToLlm", toolNames);
         }
         return attrs;
@@ -101,9 +101,9 @@ class LlmTraceAdvisorImpl implements TraceAdvisor {
     ) {
         String model = metadata != null ? metadata.getModel() : null;
         Usage usage = metadata != null ? metadata.getUsage() : null;
-        int promptTokens = usage != null ? usage.getPromptTokens() : 0;
-        int completionTokens = usage != null ? usage.getCompletionTokens() : 0;
-        int totalTokens = usage != null ? usage.getTotalTokens() : 0;
+        int promptTokens = usage != null && usage.getPromptTokens() != null ? usage.getPromptTokens() : 0;
+        int completionTokens = usage != null && usage.getCompletionTokens() != null ? usage.getCompletionTokens() : 0;
+        int totalTokens = usage != null && usage.getTotalTokens() != null ? usage.getTotalTokens() : 0;
         long cacheReadTokens = usage != null && usage.getCacheReadInputTokens() != null ? usage.getCacheReadInputTokens() : 0L;
         session.recordLlmUsage(model, promptTokens, completionTokens, totalTokens, cacheReadTokens);
         List<Map<String, Object>> requestedCalls = toolCalls.stream()
@@ -139,7 +139,7 @@ class LlmTraceAdvisorImpl implements TraceAdvisor {
         if (!this.properties.enabled() || session == null) return chain.nextStream(request);
         int iteration = session.llmCalls().get() + 1;
         SpanFrame frame = TraceContextHolder.pushSpan(
-                SpanType.LLM_CALL, "llm-call-" + iteration,
+                SpanType.LLM_CALL, "llm-call-%d".formatted(iteration),
                 buildRequestAttributes(request, iteration)
         );
         StringBuilder streamedText = new StringBuilder();

@@ -1,5 +1,7 @@
 package com.boot.mcp.connector.api;
 
+import lombok.Builder;
+
 import java.time.Duration;
 import java.util.List;
 import java.util.concurrent.CompletableFuture;
@@ -15,16 +17,28 @@ public interface AsyncFanOutExecutor {
 
     <T> CompletableFuture<T> supplyAsync(Supplier<T> task, Duration timeout);
 
+    @Builder
     record NamedTask<T>(String name, Supplier<T> supplier) {
     }
 
+    @Builder
     record FanOutResult<T>(String name, boolean success, T value, String errorMessage, long durationMs) {
         public static <T> FanOutResult<T> ok(String name, T value, long durationMs) {
-            return new FanOutResult<>(name, true, value, null, durationMs);
+            return FanOutResult.<T>builder()
+                    .name(name)
+                    .success(true)
+                    .value(value)
+                    .durationMs(durationMs)
+                    .build();
         }
 
         public static <T> FanOutResult<T> failed(String name, String errorMessage, long durationMs) {
-            return new FanOutResult<>(name, false, null, errorMessage, durationMs);
+            return FanOutResult.<T>builder()
+                    .name(name)
+                    .success(false)
+                    .errorMessage(errorMessage)
+                    .durationMs(durationMs)
+                    .build();
         }
     }
 }

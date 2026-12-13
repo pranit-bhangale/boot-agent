@@ -1,17 +1,34 @@
 package com.boot.agent.security.api;
 
 import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotEmpty;
+import jakarta.validation.constraints.NotNull;
+import lombok.Builder;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.boot.context.properties.bind.DefaultValue;
 import org.springframework.validation.annotation.Validated;
 
+import java.time.Duration;
+import java.util.List;
+
 /**
- * Validated security configuration for {@code client-agent}'s OAuth2 MCP client bridge and local API.
+ * Validated security configuration for {@code boot-ai}'s OAuth2 MCP client bridge and JWT-protected operator API.
  */
+@Builder
 @Validated
 @ConfigurationProperties(prefix = "boot.agent.security")
 public record ClientSecurityProperties(
         @NotBlank @DefaultValue("boot-mcp") String mcpRegistrationId,
-        @DefaultValue("true") boolean requireMcpAuthToken
+        @DefaultValue("true") boolean requireMcpAuthToken,
+        @NotBlank @DefaultValue("boot-mcp") String expectedAudience,
+        @NotBlank @DefaultValue("http://localhost:9000") String issuerUri,
+        @DefaultValue("http://localhost:9000/oauth2/jwks") String jwkSetUri,
+        @NotEmpty @DefaultValue("boot-ai") List<@NotBlank String> allowedClientIds,
+        @NotNull @DefaultValue("5s") Duration jwksConnectTimeout,
+        @NotNull @DefaultValue("5s") Duration jwksReadTimeout,
+        @NotNull @DefaultValue("30s") Duration clockSkew
 ) {
+    public ClientSecurityProperties {
+        allowedClientIds = allowedClientIds != null ? List.copyOf(allowedClientIds) : List.of();
+    }
 }

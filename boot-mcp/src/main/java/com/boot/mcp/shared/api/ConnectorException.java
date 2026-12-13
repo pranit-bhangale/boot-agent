@@ -24,11 +24,6 @@ public class ConnectorException extends RuntimeException {
     }
 
     public enum ErrorCode {
-        VALIDATION_FAILED,
-        UNAUTHORIZED,
-        NOT_FOUND,
-        RATE_LIMITED,
-        TIMEOUT,
-        UPSTREAM_ERROR
+        VALIDATION_FAILED
     }
 }

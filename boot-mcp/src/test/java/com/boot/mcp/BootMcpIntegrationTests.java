@@ -11,6 +11,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
+import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
 
 import java.util.Set;
@@ -24,6 +25,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 @SpringBootTest
 @AutoConfigureMockMvc
+@ActiveProfiles("test")
 class BootMcpIntegrationTests {
 
     @Autowired
@@ -46,6 +48,15 @@ class BootMcpIntegrationTests {
                         .contentType("application/json")
                         .accept("application/json", "text/event-stream")
                         .content(initializeJson))
+                .andExpect(status().isForbidden());
+
+        mockMvc.perform(post("/mcp")
+                        .with(jwt().authorities(
+                                new SimpleGrantedAuthority("ROLE_AGENT_CLIENT"),
+                                new SimpleGrantedAuthority(McpScopes.TOOLS_EXECUTE)))
+                        .contentType("application/json")
+                        .accept("application/json", "text/event-stream")
+                        .content(initializeJson))
                 .andExpect(status().isOk());
     }
 
@@ -53,7 +64,9 @@ class BootMcpIntegrationTests {
     void mcpToolCallEnforcesMethodLevelScopeAuthorization() throws Exception {
         String initializeJson = "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"initialize\",\"params\":{\"protocolVersion\":\"2025-03-26\",\"capabilities\":{},\"clientInfo\":{\"name\":\"test\",\"version\":\"1.0\"}}}";
         var initResult = mockMvc.perform(post("/mcp")
-                        .with(jwt().authorities(new SimpleGrantedAuthority(McpScopes.TOOLS_EXECUTE)))
+                        .with(jwt().authorities(
+                                new SimpleGrantedAuthority("ROLE_AGENT_CLIENT"),
+                                new SimpleGrantedAuthority(McpScopes.TOOLS_EXECUTE)))
                         .contentType("application/json")
                         .accept("application/json", "text/event-stream")
                         .content(initializeJson))
@@ -70,7 +83,9 @@ class BootMcpIntegrationTests {
         // JWT missing SCOPE_mcp:tools:execute -> denied by @PreAuthorize
         var deniedPending = mockMvc.perform(post("/mcp")
                         .header("Mcp-Session-Id", sessionId)
-                        .with(jwt().authorities(new SimpleGrantedAuthority(McpScopes.RESOURCES_READ)))
+                        .with(jwt().authorities(
+                                new SimpleGrantedAuthority("ROLE_AGENT_CLIENT"),
+                                new SimpleGrantedAuthority(McpScopes.RESOURCES_READ)))
                         .contentType("application/json")
                         .accept("application/json", "text/event-stream")
                         .content(callToolsJson))
@@ -83,10 +98,12 @@ class BootMcpIntegrationTests {
                 .getContentAsString();
         assertThat(deniedBody).contains("Access Denied").contains("\"isError\":true");
 
-        // JWT with SCOPE_mcp:tools:execute -> succeeds
+        // JWT with ROLE_AGENT_CLIENT + SCOPE_mcp:tools:execute -> succeeds
         var allowedPending = mockMvc.perform(post("/mcp")
                         .header("Mcp-Session-Id", sessionId)
-                        .with(jwt().authorities(new SimpleGrantedAuthority(McpScopes.TOOLS_EXECUTE)))
+                        .with(jwt().authorities(
+                                new SimpleGrantedAuthority("ROLE_AGENT_CLIENT"),
+                                new SimpleGrantedAuthority(McpScopes.TOOLS_EXECUTE)))
                         .contentType("application/json")
                         .accept("application/json", "text/event-stream")
                         .content(callToolsJson))
@@ -106,7 +123,7 @@ class BootMcpIntegrationTests {
                 .findCapability("system-diagnostics", DiagnosticQuery.class, DiagnosticReport.class)
                 .orElseThrow();
         CallerContext caller = new CallerContext(
-                "client-agent", "client-agent", "default",
+                "boot-ai", "boot-ai", "default",
                 Set.of(McpScopes.TOOLS_EXECUTE), Set.of("ROLE_AGENT_CLIENT"), true
         );
 

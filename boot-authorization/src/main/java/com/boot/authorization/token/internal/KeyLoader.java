@@ -25,13 +25,27 @@ import java.util.Locale;
 class KeyLoader {
 
     static RSAPrivateKey loadPrivateKey(String pemPath) {
+        return loadAndParse(pemPath, "private", KeyLoader::parsePrivateKey);
+    }
+
+    static RSAPublicKey loadPublicKey(String pemPath) {
+        return loadAndParse(pemPath, "public", KeyLoader::parsePublicKey);
+    }
+
+    private static <T> T loadAndParse(String pemPath, String keyKind, PemParser<T> parser) {
         validatePemFile(pemPath);
         try {
-            String pem = readKey(pemPath);
-            return parsePrivateKey(pem);
+            return parser.parse(readKey(pemPath));
         } catch (IOException | NoSuchAlgorithmException | InvalidKeySpecException | IllegalArgumentException ex) {
-            throw new IllegalStateException("Failed to load RSA private key from path: " + pemPath, ex);
+            throw new IllegalStateException("""
+                    Failed to load RSA %s key from path: %s\
+                    """.formatted(keyKind, pemPath), ex);
         }
+    }
+
+    @FunctionalInterface
+    private interface PemParser<T> {
+        T parse(String pemContent) throws NoSuchAlgorithmException, InvalidKeySpecException;
     }
 
     private static void validatePemFile(String path) {
@@ -39,7 +53,9 @@ class KeyLoader {
             throw new IllegalArgumentException("Please provide a valid .pem file path.");
         }
         if (!path.trim().toLowerCase(Locale.ROOT).endsWith(".pem")) {
-            throw new IllegalArgumentException("Only .pem key files are supported: " + path);
+            throw new IllegalArgumentException("""
+                    Only .pem key files are supported: %s\
+                    """.formatted(path));
         }
     }
 
@@ -63,7 +79,11 @@ class KeyLoader {
     private static String readKeyFromResource(String resourcePath) throws IOException {
         String normalized = resourcePath.startsWith("/") ? resourcePath.substring(1) : resourcePath;
         try (InputStream is = KeyLoader.class.getClassLoader().getResourceAsStream(normalized)) {
-            if (is == null) throw new IOException("Key not found in classpath or filesystem: " + resourcePath);
+            if (is == null) {
+                throw new IOException("""
+                        Key not found in classpath or filesystem: %s\
+                        """.formatted(resourcePath));
+            }
             return new String(is.readAllBytes(), StandardCharsets.UTF_8);
         }
     }
@@ -73,16 +93,6 @@ class KeyLoader {
                 .replaceAll("-----BEGIN [^-]+-----", "")
                 .replaceAll("-----END [^-]+-----", "")
                 .replaceAll("\\s+", "");
-    }
-
-    static RSAPublicKey loadPublicKey(String pemPath) {
-        validatePemFile(pemPath);
-        try {
-            String pem = readKey(pemPath);
-            return parsePublicKey(pem);
-        } catch (IOException | NoSuchAlgorithmException | InvalidKeySpecException | IllegalArgumentException ex) {
-            throw new IllegalStateException("Failed to load RSA public key from path: " + pemPath, ex);
-        }
     }
 
     static RSAPublicKey parsePublicKey(String pemContent) throws NoSuchAlgorithmException, InvalidKeySpecException {

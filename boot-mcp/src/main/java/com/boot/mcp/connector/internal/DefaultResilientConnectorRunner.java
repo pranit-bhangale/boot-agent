@@ -10,9 +10,10 @@ import com.boot.mcp.shared.api.ExecutionMeta;
 import com.boot.mcp.shared.api.McpEnvelope;
 import io.opentelemetry.api.trace.Span;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.stereotype.Component;
 
-import java.time.Duration;
 import java.util.Collection;
 import java.util.Optional;
 import java.util.concurrent.CompletableFuture;
@@ -21,7 +22,7 @@ import java.util.function.Function;
 import java.util.function.Supplier;
 
 /**
- * Default {@link ResilientConnectorRunner} coordinating rate limits, TTL caching,
+ * Default {@link ResilientConnectorRunner} coordinating distributed Redis rate limits and TTL caching,
  * virtual-thread timeouts, and sanitized error responses.
  */
 @Slf4j
@@ -30,18 +31,24 @@ class DefaultResilientConnectorRunner implements ResilientConnectorRunner {
 
     private final AsyncFanOutExecutor fanOutExecutor;
     private final SlidingWindowRateLimiter rateLimiter;
-    private final ConnectorProperties properties;
     private final TtlCache<String, Object> cache;
 
     DefaultResilientConnectorRunner(
             AsyncFanOutExecutor fanOutExecutor,
             SlidingWindowRateLimiter rateLimiter,
-            ConnectorProperties properties
+            ConnectorProperties properties,
+            ObjectProvider<StringRedisTemplate> redisTemplateProvider
     ) {
         this.fanOutExecutor = fanOutExecutor;
         this.rateLimiter = rateLimiter;
-        this.properties = properties;
-        this.cache = new TtlCache<>(properties.cacheTtl(), properties.cacheMaxEntries());
+        String store = properties.stateStore() != null ? properties.stateStore().trim() : "redis";
+        boolean useRedis = !"memory".equalsIgnoreCase(store);
+        StringRedisTemplate redisTemplate = useRedis ? redisTemplateProvider.getIfAvailable() : null;
+        if (useRedis && redisTemplate == null) {
+            throw new IllegalStateException(
+                    "StringRedisTemplate bean is required when boot.mcp.connectors.state-store=redis");
+        }
+        this.cache = new TtlCache<>(properties.cacheTtl(), properties.cacheMaxEntries(), redisTemplate);
     }
 
     private static int countOf(Object data) {
@@ -62,16 +69,18 @@ class DefaultResilientConnectorRunner implements ResilientConnectorRunner {
     ) {
         long startNanos = System.nanoTime();
         String traceId = currentTraceId();
-        String rateKey = caller.subject() + ":" + metadata.id();
+        String rateKey = "%s:%s".formatted(caller.subject(), metadata.id());
         if (!this.rateLimiter.tryAcquire(rateKey)) {
             ExecutionMeta meta = ExecutionMeta.of(traceId, metadata.id(), 0L, false);
             return CompletableFuture.completedFuture(
-                    McpEnvelope.error(metadata.id(), "Rate limit exceeded for connector " + metadata.id(), meta)
+                    McpEnvelope.error(metadata.id(), """
+                            Rate limit exceeded for connector %s\
+                            """.formatted(metadata.id()), meta)
             );
         }
 
         String cacheKey = (metadata.cacheable() && cacheKeyBuilder != null)
-                ? metadata.id() + ":" + caller.tenantId() + ":" + cacheKeyBuilder.apply(request)
+                ? "%s:%s:%s".formatted(metadata.id(), caller.tenantId(), cacheKeyBuilder.apply(request))
                 : null;
 
         if (cacheKey != null) {
@@ -86,8 +95,7 @@ class DefaultResilientConnectorRunner implements ResilientConnectorRunner {
             }
         }
 
-        Duration timeout = metadata.timeout() != null ? metadata.timeout() : this.properties.defaultTimeout();
-        return this.fanOutExecutor.supplyAsync(action, timeout)
+        return this.fanOutExecutor.supplyAsync(action, metadata.timeout())
                 .handle((data, ex) -> {
                     long elapsed = TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - startNanos);
                     ExecutionMeta meta = ExecutionMeta.of(traceId, metadata.id(), elapsed, false);

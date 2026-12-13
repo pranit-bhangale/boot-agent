@@ -1,9 +1,9 @@
 package com.boot.analytics.storage.internal;
 
 import com.boot.analytics.shared.api.AnalyticsProperties;
-import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.InitializingBean;
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Component;
@@ -17,7 +17,6 @@ import java.util.regex.Pattern;
 @Slf4j
 @Component
 @EnableConfigurationProperties(AnalyticsProperties.class)
-@RequiredArgsConstructor
 class ClickHouseSchemaInitializer implements InitializingBean {
 
     private static final Pattern SAFE_IDENTIFIER = Pattern.compile("^[a-zA-Z0-9_]{1,64}$");
@@ -25,6 +24,14 @@ class ClickHouseSchemaInitializer implements InitializingBean {
     private final JdbcTemplate jdbcTemplate;
     private final AnalyticsProperties properties;
     private final AtomicBoolean initialized = new AtomicBoolean(false);
+
+    ClickHouseSchemaInitializer(
+            @Qualifier("clickHouseJdbcTemplate") JdbcTemplate jdbcTemplate,
+            AnalyticsProperties properties
+    ) {
+        this.jdbcTemplate = jdbcTemplate;
+        this.properties = properties;
+    }
 
     @Override
     public void afterPropertiesSet() {
@@ -35,7 +42,9 @@ class ClickHouseSchemaInitializer implements InitializingBean {
         if (!this.properties.clickhouse().autoInitSchema() || this.initialized.get()) return;
         String db = validateDbIdentifier(this.properties.clickhouse().database());
         try {
-            this.jdbcTemplate.execute("CREATE DATABASE IF NOT EXISTS " + db);
+            this.jdbcTemplate.execute("""
+                    CREATE DATABASE IF NOT EXISTS %s\
+                    """.formatted(db));
             this.jdbcTemplate.execute("""
                     CREATE TABLE IF NOT EXISTS %s.agent_conversation_turns (
                         event_id String,
@@ -95,7 +104,9 @@ class ClickHouseSchemaInitializer implements InitializingBean {
 
     static String validateDbIdentifier(String db) {
         if (db == null || !SAFE_IDENTIFIER.matcher(db).matches()) {
-            throw new IllegalArgumentException("Unsafe ClickHouse database identifier: " + db);
+            throw new IllegalArgumentException("""
+                    Unsafe ClickHouse database identifier: %s\
+                    """.formatted(db));
         }
         return db;
     }

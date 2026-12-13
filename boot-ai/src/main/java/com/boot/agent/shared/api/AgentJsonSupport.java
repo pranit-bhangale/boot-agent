@@ -3,7 +3,7 @@ package com.boot.agent.shared.api;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
- * Shared Jackson 3 JSON helper for {@code client-agent}.
+ * Shared Jackson 3 JSON helper for {@code boot-ai}.
  */
 public final class AgentJsonSupport {
 
@@ -17,16 +17,6 @@ public final class AgentJsonSupport {
             return MAPPER.writeValueAsString(value);
         } catch (Exception ex) {
             return "{}";
-        }
-    }
-
-    public static String toPrettyJson(String rawJson) {
-        if (rawJson == null || rawJson.isBlank()) return "{}";
-        try {
-            Object tree = MAPPER.readValue(rawJson, Object.class);
-            return MAPPER.writerWithDefaultPrettyPrinter().writeValueAsString(tree);
-        } catch (Exception ex) {
-            return rawJson;
         }
     }
 }

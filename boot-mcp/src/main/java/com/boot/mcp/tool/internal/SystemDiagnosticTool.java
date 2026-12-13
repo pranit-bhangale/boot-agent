@@ -26,19 +26,22 @@ class SystemDiagnosticTool {
 
     private final ConnectorRegistry connectorRegistry;
     private final CallerContextResolver callerResolver;
+    private final ConnectorAuthorizer authorizer;
     private final ApplicationEventPublisher events;
 
     SystemDiagnosticTool(
             ConnectorRegistry connectorRegistry,
             CallerContextResolver callerResolver,
+            ConnectorAuthorizer authorizer,
             ApplicationEventPublisher events
     ) {
         this.connectorRegistry = connectorRegistry;
         this.callerResolver = callerResolver;
+        this.authorizer = authorizer;
         this.events = events;
     }
 
-    @PreAuthorize("hasAuthority('" + McpScopes.TOOLS_EXECUTE + "')")
+    @PreAuthorize("hasRole('AGENT_CLIENT') and hasAuthority('" + McpScopes.TOOLS_EXECUTE + "')")
     @McpTool(
             name = "system-diagnostics",
             title = "System Diagnostics",
@@ -65,12 +68,13 @@ class SystemDiagnosticTool {
         long start = System.currentTimeMillis();
         CallerContext caller = this.callerResolver.resolveCurrent();
         if (context != null) {
-            context.info("Executing system-diagnostics for caller=" + caller.subject());
+            context.info("Executing system-diagnostics for caller=%s".formatted(caller.subject()));
         }
 
         CapabilityConnector<DiagnosticQuery, DiagnosticReport> connector = this.connectorRegistry
                 .findCapability("system-diagnostics", DiagnosticQuery.class, DiagnosticReport.class)
                 .orElseThrow(() -> new IllegalStateException("Connector 'system-diagnostics' not registered"));
+        this.authorizer.authorize("system-diagnostics", connector.metadata(), caller);
 
         DiagnosticQuery query = new DiagnosticQuery(scope, includeParallelProbes == null || includeParallelProbes);
         McpEnvelope<DiagnosticReport> envelope = connector.executeAsync(query, caller).join();

@@ -17,6 +17,7 @@ import com.boot.analytics.shared.api.SpanLogsQueryResponse;
 import com.boot.analytics.shared.api.SpanLogsQueryResponse.SpanLogEntry;
 import com.boot.analytics.storage.api.TraceStoragePort;
 import org.jspecify.annotations.NonNull;
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.jdbc.core.BatchPreparedStatementSetter;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Repository;
@@ -52,7 +53,7 @@ class ClickHouseTraceRepository implements TraceStoragePort {
     private final String db;
 
     ClickHouseTraceRepository(
-            JdbcTemplate jdbcTemplate,
+            @Qualifier("clickHouseJdbcTemplate") JdbcTemplate jdbcTemplate,
             ClickHouseSchemaInitializer schemaInitializer,
             AnalyticsProperties properties
     ) {
@@ -161,13 +162,14 @@ class ClickHouseTraceRepository implements TraceStoragePort {
                     coalesce(avg(duration_ms), 0) AS avg_duration_ms
                 FROM %s.agent_conversation_turns FINAL
                 """.formatted(this.db);
-        return this.jdbcTemplate.queryForObject(sql, (rs, _) -> AnalyticsSummary.builder()
+        AnalyticsSummary summary = this.jdbcTemplate.queryForObject(sql, (rs, _) -> AnalyticsSummary.builder()
                 .totalTurns(rs.getLong("total_turns"))
                 .totalTokens(rs.getLong("total_tokens"))
                 .blockedTurns(rs.getLong("blocked_turns"))
                 .abortedTurns(rs.getLong("aborted_turns"))
                 .avgDurationMs(rs.getDouble("avg_duration_ms"))
                 .build());
+        return summary != null ? summary : AnalyticsSummary.builder().build();
     }
 
     @Override
@@ -198,25 +200,7 @@ class ClickHouseTraceRepository implements TraceStoragePort {
         List<ConversationTraceView> found = this.jdbcTemplate.query(turnSql, (rs, _) -> mapTraceView(rs, List.of()), traceId);
         if (found.isEmpty()) return Optional.empty();
         List<SpanView> spans = findSpansByTraceIds(List.of(traceId)).getOrDefault(traceId, List.of());
-        ConversationTraceView head = found.getFirst();
-        return Optional.of(ConversationTraceView.builder()
-                .traceId(head.traceId())
-                .conversationId(head.conversationId())
-                .turnSequence(head.turnSequence())
-                .channel(head.channel())
-                .timestamp(head.timestamp())
-                .durationMs(head.durationMs())
-                .finalStatus(head.finalStatus())
-                .model(head.model())
-                .promptTokens(head.promptTokens())
-                .completionTokens(head.completionTokens())
-                .totalTokens(head.totalTokens())
-                .blockedByGuardrail(head.blockedByGuardrail())
-                .abortedByHuman(head.abortedByHuman())
-                .userPrompt(head.userPrompt())
-                .finalResponse(head.finalResponse())
-                .spans(spans)
-                .build());
+        return Optional.of(found.getFirst().toBuilder().spans(spans).build());
     }
 
     @Override
@@ -352,36 +336,7 @@ class ClickHouseTraceRepository implements TraceStoragePort {
     }
 
     private static ConversationLogEntry enrichWithSpans(ConversationLogEntry entry, List<SpanView> spans) {
-        return ConversationLogEntry.builder()
-                .eventId(entry.eventId())
-                .traceId(entry.traceId())
-                .conversationId(entry.conversationId())
-                .turnSequence(entry.turnSequence())
-                .timestamp(entry.timestamp())
-                .endTime(entry.endTime())
-                .durationMs(entry.durationMs())
-                .channel(entry.channel())
-                .finalStatus(entry.finalStatus())
-                .model(entry.model())
-                .llmCalls(entry.llmCalls())
-                .promptTokens(entry.promptTokens())
-                .completionTokens(entry.completionTokens())
-                .totalTokens(entry.totalTokens())
-                .cacheReadTokens(entry.cacheReadTokens())
-                .blockedByGuardrail(entry.blockedByGuardrail())
-                .blockedPhase(entry.blockedPhase())
-                .blockedRule(entry.blockedRule())
-                .guardrailChecks(entry.guardrailChecks())
-                .abortedByHuman(entry.abortedByHuman())
-                .hitlMode(entry.hitlMode())
-                .hitlApproved(entry.hitlApproved())
-                .hitlDenied(entry.hitlDenied())
-                .hitlAborted(entry.hitlAborted())
-                .toolsCalled(entry.toolsCalled())
-                .userPrompt(entry.userPrompt())
-                .finalResponse(entry.finalResponse())
-                .spans(spans)
-                .build();
+        return entry.toBuilder().spans(spans).build();
     }
 
     private static List<String> readToolsArray(ResultSet rs) throws SQLException {

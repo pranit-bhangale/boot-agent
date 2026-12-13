@@ -42,12 +42,12 @@ class JsonFileTraceSink implements TraceSink {
         Path convDir = baseDir.resolve(convSegment).normalize();
         if (!convDir.startsWith(baseDir)) throw new IllegalArgumentException("Invalid conversation directory path.");
         Path target = convDir.resolve(filename).normalize();
-        Path temp = convDir.resolve(filename + ".tmp").normalize();
+        Path temp = convDir.resolve("%s.tmp".formatted(filename)).normalize();
         try {
             Files.createDirectories(convDir);
             String json = this.properties.prettyPrint()
                     ? MAPPER.writerWithDefaultPrettyPrinter().writeValueAsString(trace) : MAPPER.writeValueAsString(trace);
-            Files.writeString(temp, json + System.lineSeparator(), StandardCharsets.UTF_8);
+            Files.writeString(temp, "%s%s".formatted(json, System.lineSeparator()), StandardCharsets.UTF_8);
             try {
                 Files.move(temp, target, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
             } catch (AtomicMoveNotSupportedException ignored) {

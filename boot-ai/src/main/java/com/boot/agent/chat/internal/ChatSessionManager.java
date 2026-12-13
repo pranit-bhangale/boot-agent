@@ -1,37 +1,64 @@
 package com.boot.agent.chat.internal;
 
 import com.boot.agent.chat.api.ChatProperties;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Component;
 
+import java.sql.Timestamp;
 import java.time.Instant;
-import java.util.Collections;
-import java.util.LinkedHashMap;
-import java.util.Map;
+import java.util.List;
 import java.util.UUID;
-import java.util.concurrent.atomic.AtomicReference;
 
 /**
- * Manages opaque, server-issued chat session identifiers in an {@link AtomicReference}
- * so public API callers cannot hijack predictable IDs like {@code "default"} or enumerate sessions.
+ * PostgreSQL-backed opaque session registry in {@code agent_chat_sessions} so public chat sessions
+ * survive pod restarts, remain valid across horizontal replicas, and prevent predictable ID spoofing.
  */
 @Component
 class ChatSessionManager {
 
-    private final ChatProperties properties;
-    private final AtomicReference<Map<String, Instant>> issuedSessions = new AtomicReference<>(Map.of());
+    private static final String SELECT_EXPIRY_SQL = """
+            SELECT expires_at FROM agent_chat_sessions WHERE conversation_id = ?
+            """;
 
-    ChatSessionManager(ChatProperties properties) {
+    private static final String INSERT_SESSION_SQL = """
+            INSERT INTO agent_chat_sessions (conversation_id, expires_at, last_accessed_at)
+            VALUES (?, ?, ?)
+            """;
+
+    private static final String TOUCH_SESSION_SQL = """
+            UPDATE agent_chat_sessions
+            SET expires_at = ?, last_accessed_at = ?
+            WHERE conversation_id = ?
+            """;
+
+    private static final String DELETE_SESSION_SQL = """
+            DELETE FROM agent_chat_sessions WHERE conversation_id = ?
+            """;
+
+    private static final String DELETE_EXPIRED_SQL = """
+            DELETE FROM agent_chat_sessions WHERE expires_at < ?
+            """;
+
+    private static final String EVICT_EXCESS_SQL = """
+            DELETE FROM agent_chat_sessions
+            WHERE conversation_id IN (
+                SELECT conversation_id FROM agent_chat_sessions
+                ORDER BY last_accessed_at ASC, conversation_id ASC
+                LIMIT ?
+            )
+            """;
+
+    private final ChatProperties properties;
+    private final JdbcTemplate jdbcTemplate;
+
+    ChatSessionManager(ChatProperties properties, JdbcTemplate jdbcTemplate) {
         this.properties = properties;
+        this.jdbcTemplate = jdbcTemplate;
     }
 
     void revoke(String conversationId) {
         String canonical = resolveOrIssue(conversationId);
-        this.issuedSessions.updateAndGet(current -> {
-            if (!current.containsKey(canonical)) return current;
-            LinkedHashMap<String, Instant> next = new LinkedHashMap<>(current);
-            next.remove(canonical);
-            return Collections.unmodifiableMap(next);
-        });
+        this.jdbcTemplate.update(DELETE_SESSION_SQL, canonical);
     }
 
     String resolveOrIssue(String requestedId) {
@@ -44,40 +71,27 @@ class ChatSessionManager {
             throw new IllegalArgumentException("Invalid conversationId format.");
         }
         String canonical = parsed.toString();
-        Instant expiresAt = this.issuedSessions.get().get(canonical);
         Instant now = Instant.now();
-        if (expiresAt == null || now.isAfter(expiresAt)) {
+        List<Timestamp> rows = this.jdbcTemplate.queryForList(SELECT_EXPIRY_SQL, Timestamp.class, canonical);
+        if (rows.isEmpty() || rows.getFirst() == null || now.isAfter(rows.getFirst().toInstant())) {
             throw new IllegalArgumentException("Conversation session is unknown or expired.");
         }
-        touchSession(canonical, now.plus(this.properties.sessionTtl()));
+        Instant nextExpiry = now.plus(this.properties.sessionTtl());
+        this.jdbcTemplate.update(TOUCH_SESSION_SQL, Timestamp.from(nextExpiry), Timestamp.from(now), canonical);
         return canonical;
     }
 
     String issueNew() {
-        String id = UUID.randomUUID().toString();
-        touchSession(id, Instant.now().plus(this.properties.sessionTtl()));
-        return id;
-    }
-
-    private void touchSession(String id, Instant expiresAt) {
         Instant now = Instant.now();
+        this.jdbcTemplate.update(DELETE_EXPIRED_SQL, Timestamp.from(now));
+        String id = UUID.randomUUID().toString();
+        Instant expiresAt = now.plus(this.properties.sessionTtl());
+        this.jdbcTemplate.update(INSERT_SESSION_SQL, id, Timestamp.from(expiresAt), Timestamp.from(now));
+        Integer total = this.jdbcTemplate.queryForObject("SELECT COUNT(*) FROM agent_chat_sessions", Integer.class);
         int max = this.properties.maxSessions();
-        this.issuedSessions.updateAndGet(current -> {
-            LinkedHashMap<String, Instant> next = new LinkedHashMap<>(current.size() + 1, 0.75f, true);
-            for (Map.Entry<String, Instant> entry : current.entrySet()) {
-                if (!now.isAfter(entry.getValue())) next.put(entry.getKey(), entry.getValue());
-            }
-            next.put(id, expiresAt);
-            while (next.size() > max) {
-                var it = next.entrySet().iterator();
-                if (it.hasNext()) {
-                    it.next();
-                    it.remove();
-                } else {
-                    break;
-                }
-            }
-            return Collections.unmodifiableMap(next);
-        });
+        if (total != null && total > max) {
+            this.jdbcTemplate.update(EVICT_EXCESS_SQL, total - max);
+        }
+        return id;
     }
 }

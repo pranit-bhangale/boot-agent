@@ -43,7 +43,7 @@ class ConnectorResource {
         return ReadResourceResult.builder(List.of(contents)).build();
     }
 
-    @PreAuthorize("hasAuthority('" + McpScopes.RESOURCES_READ + "')")
+    @PreAuthorize("hasRole('AGENT_CLIENT') and hasAuthority('" + McpScopes.RESOURCES_READ + "')")
     @McpResource(
             uri = "boot://catalog/connectors",
             name = "connector-catalog",
@@ -54,15 +54,13 @@ class ConnectorResource {
     ReadResourceResult getConnectorCatalog(McpSyncRequestContext context) {
         long start = System.currentTimeMillis();
         CallerContext caller = this.callerResolver.resolveCurrent();
-        if (context != null) context.debug("Reading connector catalog for caller=" + caller.subject());
+        if (context != null) context.debug("Reading connector catalog for caller=%s".formatted(caller.subject()));
 
-        @SuppressWarnings("unchecked")
-        ResourceConnector<String, List<ConnectorMetadata>> connector =
-                (ResourceConnector<String, List<ConnectorMetadata>>) this.registry
-                        .findResource("connector-catalog")
-                        .orElseThrow(() -> new IllegalStateException("Resource connector 'connector-catalog' missing"));
+        ResourceConnector<String, List> connector = this.registry
+                .findResource("connector-catalog", String.class, List.class)
+                .orElseThrow(() -> new IllegalStateException("Resource connector 'connector-catalog' missing"));
 
-        McpEnvelope<List<ConnectorMetadata>> envelope = connector.fetchAsync(null, caller).join();
+        McpEnvelope<List> envelope = connector.fetchAsync(null, caller).join();
         long durationMs = System.currentTimeMillis() - start;
         this.events.publishEvent(ResourceAccessEvent.of(
                 "boot://catalog/connectors", caller.subject(), envelope.status().name(), durationMs
@@ -70,7 +68,7 @@ class ConnectorResource {
         return jsonResourceResult("boot://catalog/connectors", envelope);
     }
 
-    @PreAuthorize("hasAuthority('" + McpScopes.RESOURCES_READ + "')")
+    @PreAuthorize("hasRole('AGENT_CLIENT') and hasAuthority('" + McpScopes.RESOURCES_READ + "')")
     @McpResource(
             uri = "boot://connector/{connectorId}/metadata",
             name = "connector-metadata",
@@ -88,10 +86,12 @@ class ConnectorResource {
             throw new IllegalArgumentException("Invalid connectorId format.");
         }
 
-        String uri = "boot://connector/" + connectorId + "/metadata";
+        String uri = "boot://connector/%s/metadata".formatted(connectorId);
         ConnectorMetadata metadata = this.registry.findCapability(connectorId)
                 .map(CapabilityConnector::metadata)
-                .orElseThrow(() -> new IllegalArgumentException("Connector not found: " + connectorId));
+                .orElseThrow(() -> new IllegalArgumentException("""
+                        Connector not found: %s\
+                        """.formatted(connectorId)));
 
         McpEnvelope<ConnectorMetadata> envelope = McpEnvelope.success(
                 "connector-metadata", 1, metadata, ExecutionMeta.of("", connectorId, 0L, false)

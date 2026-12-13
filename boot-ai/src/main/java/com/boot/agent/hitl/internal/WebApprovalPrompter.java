@@ -4,6 +4,7 @@ import com.boot.agent.hitl.api.ApprovalDecision;
 import com.boot.agent.hitl.api.ApprovalPrompter;
 import com.boot.agent.hitl.api.ToolCallApprovalRequest;
 import com.boot.agent.hitl.api.WebApprovalService;
+import lombok.Builder;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Component;
 
@@ -30,7 +31,10 @@ class WebApprovalPrompter implements ApprovalPrompter, WebApprovalService {
     @Override
     public CompletableFuture<ApprovalDecision> promptAsync(ToolCallApprovalRequest request) {
         CompletableFuture<ApprovalDecision> future = new CompletableFuture<>();
-        PendingEntry entry = new PendingEntry(request, future);
+        PendingEntry entry = PendingEntry.builder()
+                .request(request)
+                .future(future)
+                .build();
         this.pending.updateAndGet(current -> {
             LinkedHashMap<String, PendingEntry> next = new LinkedHashMap<>(current.size() + 1);
             next.putAll(current);
@@ -81,6 +85,7 @@ class WebApprovalPrompter implements ApprovalPrompter, WebApprovalService {
         return true;
     }
 
+    @Builder
     private record PendingEntry(ToolCallApprovalRequest request, CompletableFuture<ApprovalDecision> future) {
     }
 }

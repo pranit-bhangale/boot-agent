@@ -33,7 +33,7 @@ class DefaultAsyncFanOutExecutor implements AsyncFanOutExecutor {
         List<CompletableFuture<FanOutResult<T>>> futures = tasks.stream()
                 .map(task -> runNamedTask(task, timeoutMs))
                 .toList();
-        return CompletableFuture.allOf(futures.toArray(CompletableFuture[]::new))
+        return CompletableFuture.allOf(futures.toArray(CompletableFuture<?>[]::new))
                 .thenApply(ignored -> futures.stream().map(CompletableFuture::join).toList());
     }
 
