@@ -1,10 +1,12 @@
 package com.boot.agent.hitl.api;
 
 /**
- * Thread-scoped conversation identifier context isolating HITL session allowlists per public chat session.
+ * Conversation identifier context isolating HITL session allowlists and approval requests
+ * per public chat session across both ThreadLocal and Spring AI ToolContext propagation.
  */
 public final class HitlConversationContext {
 
+    public static final String TOOL_CONTEXT_KEY = "hitlConversationId";
     private static final String DEFAULT_SCOPE = "__default__";
     private static final ThreadLocal<String> CURRENT = new ThreadLocal<>();
 

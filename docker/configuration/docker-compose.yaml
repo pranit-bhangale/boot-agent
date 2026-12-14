@@ -114,7 +114,7 @@ services:
       postgres:
         condition: service_healthy
     environment:
-      SPRING_PROFILES_ACTIVE: prod
+      SPRING_PROFILES_ACTIVE: ${SPRING_PROFILES_ACTIVE:-docker}
       SERVER_PORT: 9000
       POSTGRES_URL: jdbc:postgresql://postgres:5432/boot_authorization
       POSTGRES_USER: ${POSTGRES_USER:-boot_agent}
@@ -125,6 +125,7 @@ services:
       AUTH_JWK_PUBLIC_KEY_PATH: /app/keys/public_key.pem
       AUTH_JWK_PRIVATE_KEY_PATH: /app/keys/private_key.pem
       MCP_CLIENT_SECRET: ${MCP_CLIENT_SECRET:-change_me_mcp_client_secret}
+      BOOT_AI_ADMIN_CLIENT_SECRET: ${BOOT_AI_ADMIN_CLIENT_SECRET:-change_me_ai_admin_secret}
       ANALYTICS_ADMIN_CLIENT_SECRET: ${ANALYTICS_ADMIN_CLIENT_SECRET:-change_me_analytics_client_secret}
       OTEL_EXPORTER_ENABLED: ${OTEL_EXPORTER_ENABLED:-false}
     volumes:
@@ -145,7 +146,7 @@ services:
       boot-authorization:
         condition: service_healthy
     environment:
-      SPRING_PROFILES_ACTIVE: prod
+      SPRING_PROFILES_ACTIVE: ${SPRING_PROFILES_ACTIVE:-docker}
       SERVER_PORT: 8081
       REDIS_HOST: redis
       REDIS_PORT: 6379
@@ -177,7 +178,7 @@ services:
       boot-mcp:
         condition: service_healthy
     environment:
-      SPRING_PROFILES_ACTIVE: prod
+      SPRING_PROFILES_ACTIVE: ${SPRING_PROFILES_ACTIVE:-docker}
       SERVER_PORT: 8080
       POSTGRES_URL: jdbc:postgresql://postgres:5432/boot_ai
       POSTGRES_USER: ${POSTGRES_USER:-boot_agent}
@@ -191,6 +192,9 @@ services:
       OAUTH2_TOKEN_URI: http://boot-authorization:9000/oauth2/token
       OAUTH2_ISSUER_URI: ${AUTH_ISSUER_URI:-http://boot-authorization:9000}
       OAUTH2_JWK_SET_URI: http://boot-authorization:9000/oauth2/jwks
+      AI_ADMIN_EXPECTED_AUDIENCE: boot-ai-admin
+      AI_ADMIN_ALLOWED_CLIENT_IDS: boot-ai-admin
+      HITL_WEB_APPROVAL_ENABLED: ${HITL_WEB_APPROVAL_ENABLED:-true}
       MCP_SERVER_URL: http://boot-mcp:8081
       CHAT_KEY: ${CHAT_KEY:-}
       CHAT_BASE_URL: ${CHAT_BASE_URL:-https://integrate.api.nvidia.com/v1}
@@ -216,7 +220,7 @@ services:
       boot-authorization:
         condition: service_healthy
     environment:
-      SPRING_PROFILES_ACTIVE: prod
+      SPRING_PROFILES_ACTIVE: ${SPRING_PROFILES_ACTIVE:-docker}
       SERVER_PORT: 8082
       POSTGRES_URL: jdbc:postgresql://postgres:5432/boot_analytics
       POSTGRES_USER: ${POSTGRES_USER:-boot_agent}
@@ -239,6 +243,16 @@ services:
     security_opt:
       - no-new-privileges:true
 
+  boot-ui:
+    build:
+      context: ../../boot-ui
+      dockerfile: Dockerfile
+    container_name: boot-ui
+    networks:
+      - boot-agent-net
+    security_opt:
+      - no-new-privileges:true
+
   nginx-proxy:
     image: nginx:1.27-alpine
     container_name: boot-agent-gateway
@@ -249,12 +263,14 @@ services:
         condition: service_healthy
       boot-analytics:
         condition: service_healthy
+      boot-ui:
+        condition: service_healthy
     ports:
       - "${GATEWAY_HTTP_PORT:-80}:80"
     volumes:
       - ../nginx/nginx.conf:/etc/nginx/nginx.conf:ro
     healthcheck:
-      test: ["CMD-SHELL", "wget -q --timeout=5 -O - http://127.0.0.1/actuator/health/readiness > /dev/null || exit 1"]
+      test: ["CMD-SHELL", "wget -q --timeout=5 -O - http://127.0.0.1/health/boot-ai > /dev/null || exit 1"]
       interval: 15s
       timeout: 5s
       retries: 5

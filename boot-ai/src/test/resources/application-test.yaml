@@ -20,6 +20,9 @@ boot:
   agent:
     chat:
       rate-limit-store: memory
+    hitl:
+      web-approval-enabled: true
+      redis-pubsub-enabled: false
     logging:
       enabled: true
       kafka-enabled: false
@@ -29,6 +32,7 @@ boot:
         - toolSearchTool
         - list-connectors
         - system-diagnostics
+        - invoke-connector
         - echo-tool
 
 management:

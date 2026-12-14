@@ -1,5 +1,8 @@
 package com.boot.agent;
 
+import com.boot.agent.hitl.api.ApprovalPrompter;
+import com.boot.agent.hitl.api.ToolCallApprovalRequest;
+import com.boot.agent.hitl.api.WebApprovalService;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -11,6 +14,9 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
+
+import java.time.Instant;
+import java.util.concurrent.CompletableFuture;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
@@ -28,6 +34,12 @@ class PublicChatWebSecurityTests {
 
     @Autowired
     MockMvc mockMvc;
+
+    @Autowired
+    ApprovalPrompter approvalPrompter;
+
+    @Autowired
+    WebApprovalService webApprovalService;
 
     @Test
     void publicChatEndpointsWorkWithoutAuthAndEnforceGuardrailsAndSessionValidation() throws Exception {
@@ -66,7 +78,58 @@ class PublicChatWebSecurityTests {
     }
 
     @Test
-    void adminEndpointsRequireAuthenticationWhileHealthIsPublic() throws Exception {
+    void sessionScopedHitlApprovalsArePersistedAndIsolatedPerConversation() throws Exception {
+        MvcResult sessionAResult = mockMvc.perform(post("/api/v1/chat/session"))
+                .andExpect(status().isOk())
+                .andReturn();
+        String convA = JsonMapper.shared().readTree(sessionAResult.getResponse().getContentAsString())
+                .get("conversationId").asString();
+
+        MvcResult sessionBResult = mockMvc.perform(post("/api/v1/chat/session"))
+                .andExpect(status().isOk())
+                .andReturn();
+        String convB = JsonMapper.shared().readTree(sessionBResult.getResponse().getContentAsString())
+                .get("conversationId").asString();
+
+        var future = approvalPrompter.promptAsync(ToolCallApprovalRequest.builder()
+                .toolCallId("call-persisted-1")
+                .conversationId(convA)
+                .toolName("invoke-connector")
+                .argumentsJson("{\"connectorId\":\"echo\"}")
+                .riskTier("EXECUTION")
+                .source("boot-mcp")
+                .createdAt(Instant.now())
+                .expiresAt(Instant.now().plusSeconds(60))
+                .build());
+
+        mockMvc.perform(get("/api/v1/chat/session/" + convA + "/approvals"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].toolCallId").value("call-persisted-1"))
+                .andExpect(jsonPath("$[0].conversationId").value(convA));
+
+        // Another conversation cannot see or resolve convA's approval
+        mockMvc.perform(get("/api/v1/chat/session/" + convB + "/approvals"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$").isEmpty());
+
+        mockMvc.perform(post("/api/v1/chat/session/" + convB + "/approvals/call-persisted-1")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"action\":\"ALLOW_ONCE\"}"))
+                .andExpect(status().isNotFound());
+
+        // Owning conversation resolves it cleanly
+        mockMvc.perform(post("/api/v1/chat/session/" + convA + "/approvals/call-persisted-1")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"action\":\"ALLOW_ONCE\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.applied").value(true));
+
+        assertThat(future.join().approved()).isTrue();
+        assertThat(webApprovalService.listPending()).isEmpty();
+    }
+
+    @Test
+    void adminEndpointsRequireAdminRoleAndAiAdminScopesWhileHealthIsPublic() throws Exception {
         mockMvc.perform(get("/"))
                 .andExpect(status().isOk());
 
@@ -80,32 +143,36 @@ class PublicChatWebSecurityTests {
                         .with(jwt().authorities(new SimpleGrantedAuthority("ROLE_USER"))))
                 .andExpect(status().isForbidden());
 
+        // MCP client credentials (ROLE_AGENT_CLIENT + mcp scopes) must NOT grant access to boot-ai admin plane
         mockMvc.perform(get("/api/v1/admin/hitl/policy")
-                        .with(jwt().authorities(new SimpleGrantedAuthority("SCOPE_mcp:tools:read"))))
+                        .with(jwt().authorities(
+                                new SimpleGrantedAuthority("ROLE_AGENT_CLIENT"),
+                                new SimpleGrantedAuthority("SCOPE_mcp:tools:read"),
+                                new SimpleGrantedAuthority("SCOPE_mcp:tools:execute"))))
                 .andExpect(status().isForbidden());
 
         mockMvc.perform(get("/api/v1/admin/hitl/policy")
-                        .with(jwt().authorities(new SimpleGrantedAuthority("ROLE_AGENT_CLIENT"))))
+                        .with(jwt().authorities(new SimpleGrantedAuthority("ROLE_ADMIN"))))
                 .andExpect(status().isForbidden());
 
         mockMvc.perform(get("/api/v1/admin/hitl/policy")
                         .with(jwt().authorities(
-                                new SimpleGrantedAuthority("ROLE_AGENT_CLIENT"),
-                                new SimpleGrantedAuthority("SCOPE_mcp:tools:read"))))
+                                new SimpleGrantedAuthority("ROLE_ADMIN"),
+                                new SimpleGrantedAuthority("SCOPE_ai-admin:read"))))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.mode").value("RISK_BASED"));
 
         mockMvc.perform(post("/api/v1/admin/hitl/policy/reset")
                         .with(jwt().authorities(
-                                new SimpleGrantedAuthority("ROLE_AGENT_CLIENT"),
-                                new SimpleGrantedAuthority("SCOPE_mcp:tools:read"))))
+                                new SimpleGrantedAuthority("ROLE_ADMIN"),
+                                new SimpleGrantedAuthority("SCOPE_ai-admin:read"))))
                 .andExpect(status().isForbidden());
 
         mockMvc.perform(post("/api/v1/admin/hitl/policy/reset")
                         .with(jwt().authorities(
-                                new SimpleGrantedAuthority("ROLE_AGENT_CLIENT"),
-                                new SimpleGrantedAuthority("SCOPE_mcp:tools:read"),
-                                new SimpleGrantedAuthority("SCOPE_mcp:tools:execute"))))
+                                new SimpleGrantedAuthority("ROLE_ADMIN"),
+                                new SimpleGrantedAuthority("SCOPE_ai-admin:read"),
+                                new SimpleGrantedAuthority("SCOPE_ai-admin:execute"))))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.mode").value("RISK_BASED"));
     }

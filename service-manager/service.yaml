@@ -56,13 +56,28 @@ local_services:
     port: 8080
     health_url: "http://127.0.0.1:8080/actuator/health"
     startup_timeout: 300
-    is_final_check: true
     env:
       SERVER_PORT: "8080"
       MCP_SERVER_URL: "http://localhost:8081"
       OAUTH2_TOKEN_URI: "http://localhost:9000/oauth2/token"
 
+  # 5. Boot UI (React + shadcn/ui Control Plane)
+  - name: boot-ui
+    display_name: "Boot UI Web Console"
+    directory: "boot-ui"
+    exec_start: "npm run dev -- --host 127.0.0.1 --port 5173"
+    port: 5173
+    health_url: "http://127.0.0.1:5173/"
+    startup_timeout: 120
+    is_final_check: true
+    env:
+      VITE_AUTH_URL: "http://localhost:9000"
+      VITE_AI_URL: "http://localhost:8080"
+      VITE_MCP_URL: "http://localhost:8081"
+      VITE_ANALYTICS_URL: "http://localhost:8082"
+
 endpoints:
+  - "Boot UI Console (Vite Dev):  http://localhost:5173"
   - "Boot AI Web Chat & API:      http://localhost:8080"
   - "Boot Authorization (OAuth2): http://localhost:9000/.well-known/openid-configuration"
   - "Boot MCP Server Endpoint:    http://localhost:8081/mcp"

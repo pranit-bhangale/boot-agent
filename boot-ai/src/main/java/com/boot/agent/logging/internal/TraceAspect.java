@@ -141,6 +141,10 @@ class TraceAspect {
                             session.conversationId().set(data.trim());
                         } else if ("token".equals(ev) && data != null) {
                             responseBuffer.append(unquoteJsonString(data));
+                        } else if ("aborted".equals(ev)) {
+                            session.abortedByHuman().set(true);
+                            session.finalStatus().set("ABORTED_HITL");
+                            if (data != null) responseBuffer.append(data);
                         } else if ("error".equals(ev)) {
                             if (session.blockedByGuardrail().get()) {
                                 session.finalStatus().set("BLOCKED_GUARDRAIL");

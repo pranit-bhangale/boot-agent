@@ -4,8 +4,12 @@ import com.boot.agent.chat.api.AgentChatService;
 import com.boot.agent.chat.api.ChatTurnCompletedEvent;
 import com.boot.agent.guardrail.api.GuardrailService;
 import com.boot.agent.guardrail.api.GuardrailViolationException;
+import com.boot.agent.hitl.api.ApprovalDecision;
+import com.boot.agent.hitl.api.HitlApprovalRequestedEvent;
 import com.boot.agent.hitl.api.HitlConversationContext;
 import com.boot.agent.hitl.api.HumanApprovalAbortException;
+import com.boot.agent.hitl.api.ToolCallApprovalRequest;
+import com.boot.agent.hitl.api.WebApprovalService;
 import com.boot.agent.shared.api.AgentJsonSupport;
 import com.boot.agent.shared.api.AgentTurnResult;
 import com.boot.agent.shared.api.AgentTurnResult.ToolExecutionSummary;
@@ -15,18 +19,22 @@ import org.springframework.ai.session.SessionService;
 import org.springframework.ai.session.advisor.SessionAdvisors;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.context.ApplicationEventPublisher;
+import org.springframework.context.event.EventListener;
 import org.springframework.http.codec.ServerSentEvent;
 import org.springframework.stereotype.Service;
 import reactor.core.publisher.Flux;
 import reactor.core.publisher.Sinks;
 
 import java.util.List;
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.function.Consumer;
 
 /**
  * Default {@link AgentChatService} coordinating guardrails, bounded sessions, tool-call observation,
- * and fail-closed tool execution.
+ * real-time HITL SSE notifications, and fail-closed tool execution.
  */
 @Slf4j
 @Service
@@ -36,24 +44,39 @@ class DefaultAgentChatService implements AgentChatService {
     private final SessionService sessionService;
     private final ChatSessionManager sessionManager;
     private final GuardrailService guardrailService;
+    private final ObjectProvider<WebApprovalService> webApprovalServiceProvider;
     private final ApplicationEventPublisher events;
+    private final Map<String, Consumer<ToolCallApprovalRequest>> streamApprovalListeners = new ConcurrentHashMap<>();
 
     DefaultAgentChatService(
             ObjectProvider<ChatClient> chatClientProvider,
             SessionService sessionService,
             ChatSessionManager sessionManager,
             GuardrailService guardrailService,
+            ObjectProvider<WebApprovalService> webApprovalServiceProvider,
             ApplicationEventPublisher events
     ) {
         this.chatClientProvider = chatClientProvider;
         this.sessionService = sessionService;
         this.sessionManager = sessionManager;
         this.guardrailService = guardrailService;
+        this.webApprovalServiceProvider = webApprovalServiceProvider;
         this.events = events;
     }
 
     private static ServerSentEvent<String> sse(String event, String data) {
         return ServerSentEvent.<String>builder().event(event).data(data).build();
+    }
+
+    @EventListener
+    void onHitlApprovalRequested(HitlApprovalRequestedEvent event) {
+        if (event == null || event.request() == null) return;
+        String convId = event.request().conversationId();
+        if (convId == null || convId.isBlank()) return;
+        Consumer<ToolCallApprovalRequest> listener = this.streamApprovalListeners.get(convId);
+        if (listener != null) {
+            listener.accept(event.request());
+        }
     }
 
     @Override
@@ -105,6 +128,7 @@ class DefaultAgentChatService implements AgentChatService {
             String answer = chatClient.prompt()
                     .advisors(observer)
                     .advisors(SessionAdvisors.session(convId))
+                    .toolContext(Map.of(HitlConversationContext.TOOL_CONTEXT_KEY, convId))
                     .user(prompt)
                     .call()
                     .content();
@@ -169,31 +193,45 @@ class DefaultAgentChatService implements AgentChatService {
             );
         }
 
-        Sinks.Many<ServerSentEvent<String>> toolEvents = Sinks.many().multicast().onBackpressureBuffer();
+        Sinks.Many<ServerSentEvent<String>> sideEvents = Sinks.many().multicast().onBackpressureBuffer();
         ToolCallObservingAdvisor observer = new ToolCallObservingAdvisor(
-                event -> toolEvents.tryEmitNext(sse("tool", AgentJsonSupport.toJson(event)))
+                event -> sideEvents.tryEmitNext(sse("tool", AgentJsonSupport.toJson(event)))
         );
         AtomicBoolean blocked = new AtomicBoolean(false);
+        AtomicBoolean aborted = new AtomicBoolean(false);
 
         Flux<ServerSentEvent<String>> tokens = Flux.defer(() -> {
             HitlConversationContext.set(convId);
+            this.streamApprovalListeners.put(
+                    convId,
+                    request -> sideEvents.tryEmitNext(sse("approval_required", AgentJsonSupport.toJson(request)))
+            );
             return chatClient.prompt()
                     .advisors(observer)
                     .advisors(SessionAdvisors.session(convId))
+                    .toolContext(Map.of(HitlConversationContext.TOOL_CONTEXT_KEY, convId))
                     .user(prompt)
                     .stream()
                     .content()
+                    .doOnEach(signal -> HitlConversationContext.set(convId))
                     .map(token -> sse("token", AgentJsonSupport.toJson(token)))
                     .doFinally(ignored -> {
+                        this.streamApprovalListeners.remove(convId);
                         HitlConversationContext.clear();
-                        toolEvents.tryEmitComplete();
+                        sideEvents.tryEmitComplete();
                     });
         });
 
         return Flux.concat(
                 Flux.just(sse("session", convId)),
-                Flux.merge(tokens, toolEvents.asFlux())
+                Flux.merge(tokens, sideEvents.asFlux())
                         .onErrorResume(ex -> {
+                            if (ex instanceof HumanApprovalAbortException hae) {
+                                aborted.set(true);
+                                return Flux.just(sse("aborted", AgentJsonSupport.toJson(Map.of(
+                                        "message", hae.getMessage() != null ? hae.getMessage() : "Turn aborted by human operator."
+                                ))));
+                            }
                             if (ex instanceof GuardrailViolationException gve) {
                                 blocked.set(true);
                                 return Flux.just(sse("error", gve.getMessage()));
@@ -203,7 +241,7 @@ class DefaultAgentChatService implements AgentChatService {
                         }),
                 Flux.defer(() -> {
                     long duration = System.currentTimeMillis() - start;
-                    this.events.publishEvent(ChatTurnCompletedEvent.of(convId, blocked.get(), false, duration));
+                    this.events.publishEvent(ChatTurnCompletedEvent.of(convId, blocked.get(), aborted.get(), duration));
                     return Flux.just(sse("done", ""));
                 })
         );
@@ -211,8 +249,25 @@ class DefaultAgentChatService implements AgentChatService {
 
     @Override
     public void clearConversation(String conversationId) {
-        String convId = this.sessionManager.resolveOrIssue(conversationId);
+        String convId = this.sessionManager.validateActive(conversationId);
         this.sessionManager.revoke(convId);
         this.sessionService.delete(convId);
+    }
+
+    @Override
+    public List<ToolCallApprovalRequest> listPendingApprovals(String conversationId) {
+        String convId = this.sessionManager.validateActive(conversationId);
+        WebApprovalService service = this.webApprovalServiceProvider.getIfAvailable();
+        return service != null ? service.listPendingForConversation(convId) : List.of();
+    }
+
+    @Override
+    public boolean submitApprovalDecision(String conversationId, String toolCallId, ApprovalDecision decision) {
+        String convId = this.sessionManager.validateActive(conversationId);
+        WebApprovalService service = this.webApprovalServiceProvider.getIfAvailable();
+        if (service == null) {
+            throw new IllegalStateException("Web HITL approval is disabled.");
+        }
+        return service.submitDecisionForConversation(convId, toolCallId, decision);
     }
 }

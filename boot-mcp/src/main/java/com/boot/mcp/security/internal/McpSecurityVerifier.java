@@ -20,7 +20,7 @@ class McpSecurityVerifier {
 
     McpSecurityVerifier(McpSecurityProperties p, Environment env) {
         this.p = p;
-        this.relaxed = env.acceptsProfiles(Profiles.of("local", "test"));
+        this.relaxed = env.acceptsProfiles(Profiles.of("local", "test", "docker"));
     }
 
     @PostConstruct

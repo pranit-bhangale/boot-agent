@@ -12,7 +12,8 @@ import java.time.Duration;
 import java.util.List;
 
 /**
- * Validated security configuration for {@code boot-ai}'s OAuth2 MCP client bridge and JWT-protected operator API.
+ * Validated security configuration for {@code boot-ai}'s outbound OAuth2 MCP client bridge
+ * and inbound JWT-protected operator admin API ({@code aud=boot-ai-admin}).
  */
 @Builder
 @Validated
@@ -20,10 +21,10 @@ import java.util.List;
 public record ClientSecurityProperties(
         @NotBlank @DefaultValue("boot-mcp") String mcpRegistrationId,
         @DefaultValue("true") boolean requireMcpAuthToken,
-        @NotBlank @DefaultValue("boot-mcp") String expectedAudience,
+        @NotBlank @DefaultValue("boot-ai-admin") String expectedAudience,
         @NotBlank @DefaultValue("http://localhost:9000") String issuerUri,
         @DefaultValue("http://localhost:9000/oauth2/jwks") String jwkSetUri,
-        @NotEmpty @DefaultValue("boot-ai") List<@NotBlank String> allowedClientIds,
+        @NotEmpty @DefaultValue("boot-ai-admin") List<@NotBlank String> allowedClientIds,
         @NotNull @DefaultValue("5s") Duration jwksConnectTimeout,
         @NotNull @DefaultValue("5s") Duration jwksReadTimeout,
         @NotNull @DefaultValue("30s") Duration clockSkew

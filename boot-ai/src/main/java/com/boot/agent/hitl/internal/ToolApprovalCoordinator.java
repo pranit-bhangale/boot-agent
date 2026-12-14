@@ -2,6 +2,7 @@ package com.boot.agent.hitl.internal;
 
 import com.boot.agent.hitl.api.ApprovalDecision;
 import com.boot.agent.hitl.api.ApprovalPrompter;
+import com.boot.agent.hitl.api.HitlConversationContext;
 import com.boot.agent.hitl.api.HitlProperties;
 import com.boot.agent.hitl.api.HumanApprovalAbortException;
 import com.boot.agent.hitl.api.ToolApprovalAuditEvent;
@@ -14,6 +15,8 @@ import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Component;
 
+import java.time.Instant;
+import java.util.UUID;
 import java.util.concurrent.TimeUnit;
 
 /**
@@ -42,8 +45,15 @@ class ToolApprovalCoordinator {
     }
 
     ToolCallDecision decide(AssistantMessage.ToolCall call, String key) {
+        return decide(call, key, null);
+    }
+
+    ToolCallDecision decide(AssistantMessage.ToolCall call, String key, String explicitConversationId) {
+        String conversationId = (explicitConversationId != null && !explicitConversationId.isBlank())
+                ? explicitConversationId.trim()
+                : HitlConversationContext.current();
         boolean readOnlyHint = this.hitlProperties.autoApprovedReadOnlyTools().contains(call.name());
-        if (!this.approvalPolicy.requiresApproval(call.name(), readOnlyHint)) {
+        if (!this.approvalPolicy.requiresApproval(conversationId, call.name(), readOnlyHint)) {
             this.events.publishEvent(ToolApprovalAuditEvent.of(
                     key, call.name(), true, false, "Auto-approved by policy"));
             return ToolCallDecision.allow(key);
@@ -56,24 +66,29 @@ class ToolApprovalCoordinator {
                     key, call.name(), false, false, "No ApprovalPrompter registered (fail-closed)"));
             return ToolCallDecision.deny(key, "Tool execution denied: no interactive human approval handler active.");
         }
+        String effectiveCallId = (key != null && !key.isBlank()) ? key : "hitl-" + UUID.randomUUID();
+        Instant now = Instant.now();
         ToolCallApprovalRequest req = ToolCallApprovalRequest.builder()
-                .toolCallId(key)
+                .toolCallId(effectiveCallId)
+                .conversationId(conversationId)
                 .toolName(call.name())
                 .argumentsJson(call.arguments())
                 .riskTier(readOnlyHint ? "READ_ONLY" : "EXECUTION")
                 .source(call.name().startsWith("boot_mcp") ? "boot-mcp" : "mcp-or-local")
+                .createdAt(now)
+                .expiresAt(now.plus(this.hitlProperties.approvalTimeout()))
                 .build();
         ApprovalDecision decision = awaitHumanDecision(prompter, req);
         this.events.publishEvent(ToolApprovalAuditEvent.of(
-                key, call.name(), decision.approved(), decision.allowForSession(), decision.reason()));
+                effectiveCallId, call.name(), decision.approved(), decision.allowForSession(), decision.reason()));
         if (decision.abortTurn()) throw new HumanApprovalAbortException(decision.reason());
         if (!decision.approved()) return ToolCallDecision.deny(key, decision.reason());
-        if (decision.allowForSession()) this.approvalPolicy.allowForSession(call.name());
+        if (decision.allowForSession()) this.approvalPolicy.allowForSession(conversationId, call.name());
         return ToolCallDecision.allow(key);
     }
 
     private ApprovalDecision awaitHumanDecision(ApprovalPrompter prompter, ToolCallApprovalRequest request) {
-        long timeoutMs = this.hitlProperties.approvalTimeout().toMillis();
+        long timeoutMs = Math.max(500L, this.hitlProperties.approvalTimeout().toMillis());
         try {
             ApprovalDecision decision = prompter.promptAsync(request)
                     .orTimeout(timeoutMs, TimeUnit.MILLISECONDS)

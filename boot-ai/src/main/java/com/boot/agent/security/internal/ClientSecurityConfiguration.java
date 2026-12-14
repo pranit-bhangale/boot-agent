@@ -6,11 +6,13 @@ import com.nimbusds.jose.jwk.source.JWKSourceBuilder;
 import com.nimbusds.jose.proc.SecurityContext;
 import com.nimbusds.jose.util.DefaultResourceRetriever;
 import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnBean;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.Primary;
+import org.springframework.jdbc.core.JdbcOperations;
 import org.springframework.security.config.Customizer;
 import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
@@ -21,6 +23,7 @@ import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.core.GrantedAuthority;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.oauth2.client.AuthorizedClientServiceOAuth2AuthorizedClientManager;
+import org.springframework.security.oauth2.client.JdbcOAuth2AuthorizedClientService;
 import org.springframework.security.oauth2.client.OAuth2AuthorizedClientManager;
 import org.springframework.security.oauth2.client.OAuth2AuthorizedClientProvider;
 import org.springframework.security.oauth2.client.OAuth2AuthorizedClientProviderBuilder;
@@ -51,7 +54,7 @@ import java.util.Set;
 
 /**
  * Configures web security (public Chat API + Web UI, OAuth2 JWT-protected operator APIs
- * requiring {@code ROLE_AGENT_CLIENT} and MCP scopes) and a headless
+ * requiring {@code ROLE_ADMIN} and {@code ai-admin:*} scopes) and a PostgreSQL-backed
  * {@link AuthorizedClientServiceOAuth2AuthorizedClientManager} for outbound MCP calls.
  */
 @Configuration
@@ -82,7 +85,7 @@ class ClientSecurityConfiguration {
                         .requestMatchers(URLS)
                         .permitAll()
                         .requestMatchers("/api/v1/admin/**", "/actuator/**")
-                        .hasRole("AGENT_CLIENT")
+                        .hasRole("ADMIN")
                         .anyRequest()
                         .authenticated())
                 .oauth2ResourceServer(oauth2 -> oauth2
@@ -176,6 +179,15 @@ class ClientSecurityConfiguration {
                     null
             ));
         };
+    }
+
+    @Bean
+    @ConditionalOnBean(ClientRegistrationRepository.class)
+    OAuth2AuthorizedClientService authorizedClientService(
+            JdbcOperations jdbcOperations,
+            ClientRegistrationRepository clientRegistrationRepository
+    ) {
+        return new JdbcOAuth2AuthorizedClientService(jdbcOperations, clientRegistrationRepository);
     }
 
     @Bean

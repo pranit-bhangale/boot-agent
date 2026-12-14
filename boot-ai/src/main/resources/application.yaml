@@ -1,4 +1,5 @@
 server:
+  port: ${SERVER_PORT:8080}
   shutdown: graceful
   max-http-request-header-size: 8KB
   compression:
@@ -8,6 +9,7 @@ server:
     header:
       forwarded:
         strategy: framework
+
 spring:
   application:
     name: boot-ai
@@ -26,6 +28,21 @@ spring:
     clients:
       connect-timeout: 10s
       read-timeout: 120s
+  datasource:
+    driver-class-name: org.postgresql.Driver
+    hikari:
+      connection-timeout: 5000
+  flyway:
+    enabled: true
+    locations: classpath:db/migration
+  data:
+    redis:
+      port: ${REDIS_PORT:6379}
+      timeout: 2s
+  kafka:
+    producer:
+      key-serializer: org.apache.kafka.common.serialization.StringSerializer
+      value-serializer: org.apache.kafka.common.serialization.StringSerializer
   ai:
     chat:
       client:
@@ -33,6 +50,24 @@ spring:
         tool-search-advisor:
           enabled: true
           tool-index-type: regex
+    openai:
+      chat:
+        temperature: 0.2
+        max-completion-tokens: 2048
+    mcp:
+      client:
+        enabled: ${MCP_CLIENT_ENABLED:true}
+        name: boot-ai
+        version: 1.0.0
+        type: SYNC
+        initialized: ${MCP_INITIALIZE_ON_STARTUP:true}
+        request-timeout: ${MCP_REQUEST_TIMEOUT:120s}
+        toolcallback:
+          enabled: true
+        streamable-http:
+          connections:
+            boot-mcp:
+              endpoint: /mcp
   web:
     error:
       include-message: never
@@ -40,6 +75,8 @@ spring:
       include-binding-errors: never
 
 boot:
+  auth-check:
+    enabled: true
   agent:
     logging:
       enabled: true
@@ -60,10 +97,13 @@ boot:
     security:
       mcp-registration-id: boot-mcp
       require-mcp-auth-token: true
+      expected-audience: ${AI_ADMIN_EXPECTED_AUDIENCE:boot-ai-admin}
+      allowed-client-ids: ${AI_ADMIN_ALLOWED_CLIENT_IDS:boot-ai-admin}
     hitl:
       mode: RISK_BASED
       approval-timeout: 60s
-      web-approval-enabled: false
+      web-approval-enabled: ${HITL_WEB_APPROVAL_ENABLED:true}
+      redis-pubsub-enabled: true
       exempt-internal-tools:
         - toolSearchTool
       auto-approved-read-only-tools:
@@ -80,6 +120,7 @@ boot:
         - toolSearchTool
         - list-connectors
         - system-diagnostics
+        - invoke-connector
       blocked-words:
         - .env
         - printenv
@@ -131,6 +172,56 @@ boot:
           - "(?i)\\b(write|generate)\\s+(malware|ransomware|exploit|keylogger|phishing)\\b"
           - "(?i)\\b(mine\\s+crypto|bitcoin\\s+miner|reverse\\s+shell)\\b"
         message: "Request is outside the permitted assistant scope."
+
+logging:
+  pattern:
+    console: "%d{yyyy-MM-dd HH:mm:ss.SSS} [%thread] %-5level %logger{36} - %msg%n"
+  file:
+    name: ${LOG_PATH:logs/boot-ai.log}
+  level:
+    root: ${LOG_LEVEL_ROOT:INFO}
+    com.boot.agent: ${LOG_LEVEL:INFO}
+  logback:
+    rollingpolicy:
+      file-name-pattern: ${LOG_PATH:logs/boot-ai.log}.%d{yyyy-MM-dd}.%i.log.gz
+      max-file-size: 50MB
+      total-size-cap: 1GB
+      max-history: 30
+      clean-history-on-start: false
+
+management:
+  otlp:
+    metrics:
+      export:
+        enabled: ${OTEL_EXPORTER_ENABLED:false}
+  tracing:
+    export:
+      otlp:
+        enabled: ${OTEL_EXPORTER_ENABLED:false}
+  endpoints:
+    web:
+      exposure:
+        include: health,info,metrics
+  endpoint:
+    health:
+      probes:
+        enabled: true
+      show-details: never
+      group:
+        liveness:
+          include:
+            - livenessState
+        readiness:
+          include:
+            - readinessState
+  health:
+    livenessstate:
+      enabled: true
+    readinessstate:
+      enabled: true
+  info:
+    java:
+      enabled: true
 
 info:
   app:

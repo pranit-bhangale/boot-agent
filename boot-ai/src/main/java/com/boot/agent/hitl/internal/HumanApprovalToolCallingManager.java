@@ -1,5 +1,6 @@
 package com.boot.agent.hitl.internal;
 
+import com.boot.agent.hitl.api.HitlConversationContext;
 import com.boot.agent.hitl.api.ToolApprovalAuditEvent;
 import io.micrometer.observation.ObservationRegistry;
 import org.jspecify.annotations.NonNull;
@@ -88,6 +89,7 @@ class HumanApprovalToolCallingManager implements ToolCallingManager {
         }
         List<AssistantMessage.ToolCall> toolCalls = assistantMessage.getToolCalls();
         List<String> keys = ToolCallDecisions.toolCallKeys(assistantMessage);
+        String conversationId = extractConversationId(prompt);
         List<ToolCallDecision> enforced = new ArrayList<>(toolCalls.size());
         for (int i = 0; i < toolCalls.size(); i++) {
             AssistantMessage.ToolCall call = toolCalls.get(i);
@@ -98,11 +100,24 @@ class HumanApprovalToolCallingManager implements ToolCallingManager {
                 enforced.add(ToolCallDecision.deny(key, "Blocked by tool security guardrail policy."));
             } else {
                 ToolCallDecision provided = providedDecisions != null ? providedDecisions.decisionOn(key) : null;
-                enforced.add(provided != null ? provided : this.approvalCoordinator.decide(call, key));
+                enforced.add(provided != null ? provided : this.approvalCoordinator.decide(call, key, conversationId));
             }
         }
         ToolExecutionResult rawResult = this.delegate.executeToolCalls(prompt, chatResponse, new ToolCallDecisions(enforced));
         return this.guardrailInterceptor.sanitizeToolResults(rawResult);
+    }
+
+    private static String extractConversationId(Prompt prompt) {
+        if (prompt != null && prompt.getOptions() instanceof ToolCallingChatOptions options) {
+            var toolContext = options.getToolContext();
+            if (toolContext != null) {
+                Object value = toolContext.get(HitlConversationContext.TOOL_CONTEXT_KEY);
+                if (value instanceof String s && !s.isBlank()) {
+                    return s.trim();
+                }
+            }
+        }
+        return null;
     }
 
     private static AssistantMessage extractAssistantToolMessage(ChatResponse chatResponse) {

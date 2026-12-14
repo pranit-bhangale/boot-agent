@@ -4,24 +4,31 @@ import com.boot.agent.hitl.api.HitlConversationContext;
 import com.boot.agent.hitl.api.HitlProperties;
 import com.boot.agent.hitl.api.HitlProperties.ApprovalMode;
 import com.boot.agent.hitl.api.ToolApprovalPolicy;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.dao.DuplicateKeyException;
+import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Component;
 
+import java.time.Duration;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
 
 /**
  * PostgreSQL-backed HITL approval policy persisting global approval mode and per-conversation
- * tool allowlists across pods so operator decisions remain consistent under horizontal scaling.
+ * tool allowlists across pods, with optional Redis read-through caching for global mode.
  */
+@Slf4j
 @Component
 @EnableConfigurationProperties(HitlProperties.class)
 class DefaultToolApprovalPolicy implements ToolApprovalPolicy {
 
     private static final String DEFAULT_POLICY_KEY = "default";
+    private static final String MODE_REDIS_KEY = "boot:ai:hitl:mode";
+    private static final Duration MODE_CACHE_TTL = Duration.ofMinutes(5);
 
     private static final String SELECT_MODE_SQL = """
             SELECT approval_mode FROM hitl_policy_state WHERE policy_key = ?
@@ -60,17 +67,28 @@ class DefaultToolApprovalPolicy implements ToolApprovalPolicy {
 
     private final HitlProperties properties;
     private final JdbcTemplate jdbcTemplate;
+    private final StringRedisTemplate redisTemplate;
 
-    DefaultToolApprovalPolicy(HitlProperties properties, JdbcTemplate jdbcTemplate) {
+    DefaultToolApprovalPolicy(
+            HitlProperties properties,
+            JdbcTemplate jdbcTemplate,
+            ObjectProvider<StringRedisTemplate> redisTemplateProvider
+    ) {
         this.properties = properties;
         this.jdbcTemplate = jdbcTemplate;
+        this.redisTemplate = properties.redisPubsubEnabled() ? redisTemplateProvider.getIfAvailable() : null;
     }
 
     @Override
     public boolean requiresApproval(String toolName, boolean readOnlyHint) {
+        return requiresApproval(HitlConversationContext.current(), toolName, readOnlyHint);
+    }
+
+    @Override
+    public boolean requiresApproval(String conversationId, String toolName, boolean readOnlyHint) {
         if (toolName == null || toolName.isBlank()) return true;
         if (this.properties.exemptInternalTools().contains(toolName)) return false;
-        String convId = HitlConversationContext.current();
+        String convId = normalizeConversationId(conversationId);
         Integer count = this.jdbcTemplate.queryForObject(CHECK_ALLOWLIST_SQL, Integer.class, convId, toolName);
         if (count != null && count > 0) return false;
         ApprovalMode current = currentMode();
@@ -81,11 +99,22 @@ class DefaultToolApprovalPolicy implements ToolApprovalPolicy {
 
     @Override
     public ApprovalMode currentMode() {
-        List<String> modes = this.jdbcTemplate.queryForList(SELECT_MODE_SQL, String.class, DEFAULT_POLICY_KEY);
-        if (modes.isEmpty() || modes.getFirst() == null || modes.getFirst().isBlank()) {
-            return this.properties.mode();
+        if (this.redisTemplate != null) {
+            try {
+                String cached = this.redisTemplate.opsForValue().get(MODE_REDIS_KEY);
+                if (cached != null && !cached.isBlank()) {
+                    return ApprovalMode.valueOf(cached);
+                }
+            } catch (Exception ex) {
+                log.debug("[HITL] Redis mode lookup skipped: {}", ex.getMessage());
+            }
         }
-        return ApprovalMode.valueOf(modes.getFirst());
+        List<String> modes = this.jdbcTemplate.queryForList(SELECT_MODE_SQL, String.class, DEFAULT_POLICY_KEY);
+        ApprovalMode resolved = (modes.isEmpty() || modes.getFirst() == null || modes.getFirst().isBlank())
+                ? this.properties.mode()
+                : ApprovalMode.valueOf(modes.getFirst());
+        cacheModeInRedis(resolved);
+        return resolved;
     }
 
     @Override
@@ -99,12 +128,18 @@ class DefaultToolApprovalPolicy implements ToolApprovalPolicy {
                 this.jdbcTemplate.update(UPDATE_MODE_SQL, mode.name(), DEFAULT_POLICY_KEY);
             }
         }
+        cacheModeInRedis(mode);
     }
 
     @Override
     public void allowForSession(String toolName) {
+        allowForSession(HitlConversationContext.current(), toolName);
+    }
+
+    @Override
+    public void allowForSession(String conversationId, String toolName) {
         if (toolName == null || toolName.isBlank()) return;
-        String convId = HitlConversationContext.current();
+        String convId = normalizeConversationId(conversationId);
         try {
             this.jdbcTemplate.update(INSERT_ALLOWLIST_SQL, convId, toolName.trim());
         } catch (DuplicateKeyException ignored) {
@@ -114,13 +149,38 @@ class DefaultToolApprovalPolicy implements ToolApprovalPolicy {
 
     @Override
     public void resetSessionAllowlist() {
-        this.jdbcTemplate.update(DELETE_ALLOWLIST_SQL, HitlConversationContext.current());
+        resetSessionAllowlist(HitlConversationContext.current());
+    }
+
+    @Override
+    public void resetSessionAllowlist(String conversationId) {
+        this.jdbcTemplate.update(DELETE_ALLOWLIST_SQL, normalizeConversationId(conversationId));
     }
 
     @Override
     public Set<String> sessionAllowlist() {
+        return sessionAllowlist(HitlConversationContext.current());
+    }
+
+    @Override
+    public Set<String> sessionAllowlist(String conversationId) {
         return new LinkedHashSet<>(this.jdbcTemplate.queryForList(
-                SELECT_ALLOWLIST_SQL, String.class, HitlConversationContext.current()
+                SELECT_ALLOWLIST_SQL, String.class, normalizeConversationId(conversationId)
         ));
+    }
+
+    private void cacheModeInRedis(ApprovalMode mode) {
+        if (this.redisTemplate == null || mode == null) return;
+        try {
+            this.redisTemplate.opsForValue().set(MODE_REDIS_KEY, mode.name(), MODE_CACHE_TTL);
+        } catch (Exception ex) {
+            log.debug("[HITL] Redis mode cache update skipped: {}", ex.getMessage());
+        }
+    }
+
+    private static String normalizeConversationId(String conversationId) {
+        return (conversationId == null || conversationId.isBlank())
+                ? HitlConversationContext.current()
+                : conversationId.trim();
     }
 }

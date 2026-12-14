@@ -1,19 +1,11 @@
-server:
-  port: ${SERVER_PORT:9000}
-
 spring:
   datasource:
     url: ${POSTGRES_URL:jdbc:postgresql://localhost:5432/boot_authorization}
     username: ${POSTGRES_USER:boot_agent}
     password: ${POSTGRES_PASSWORD:boot_agent_local_pass}
-    driver-class-name: org.postgresql.Driver
     hikari:
       maximum-pool-size: 10
       minimum-idle: 2
-      connection-timeout: 5000
-  flyway:
-    enabled: true
-    locations: classpath:db/migration
 
 boot:
   auth:
@@ -24,11 +16,6 @@ boot:
       public-key-path: ${AUTH_JWK_PUBLIC_KEY_PATH:key/public_key.pem}
       private-key-path: ${AUTH_JWK_PRIVATE_KEY_PATH:key/private_key.pem}
       allow-ephemeral: ${AUTH_ALLOW_EPHEMERAL:false}
-    resource-servers:
-      boot-mcp:
-        scope-prefix: "mcp:"
-      boot-analytics:
-        scope-prefix: "analytics:"
     clients:
       boot-ai:
         client-secret: ${MCP_CLIENT_SECRET:local-dev-secret}
@@ -36,6 +23,12 @@ boot:
         audiences: [ boot-mcp ]
         scopes: [ mcp:tools:read, mcp:tools:execute, mcp:resources:read, mcp:prompts:read ]
         roles: [ AGENT_CLIENT ]
+      boot-ai-admin:
+        client-secret: ${BOOT_AI_ADMIN_CLIENT_SECRET:ai-admin-local-secret}
+        tenant-id: ${BOOT_AI_ADMIN_TENANT_ID:default}
+        audiences: [ boot-ai-admin ]
+        scopes: [ ai-admin:read, ai-admin:execute ]
+        roles: [ ADMIN ]
       analytics-admin:
         client-secret: ${ANALYTICS_ADMIN_CLIENT_SECRET:analytics-admin-local-secret}
         tenant-id: ${ANALYTICS_TENANT_ID:default}
@@ -43,52 +36,8 @@ boot:
         scopes: [ analytics:read ]
         roles: [ ADMIN ]
 
-logging:
-  pattern:
-    console: "%d{yyyy-MM-dd HH:mm:ss.SSS} [%thread] %-5level %logger{36} - %msg%n"
-  file:
-    name: ${LOG_PATH:logs/boot-authorization.log}
-  level:
-    root: ${LOG_LEVEL_ROOT:INFO}
-    com.boot.authorization: ${LOG_LEVEL:INFO}
-  logback:
-    rollingpolicy:
-      file-name-pattern: ${LOG_PATH:logs/boot-authorization.log}.%d{yyyy-MM-dd}.%i.log.gz
-      max-file-size: 50MB
-      total-size-cap: 1GB
-      max-history: 30
-      clean-history-on-start: false
-
 management:
-  otlp:
-    metrics:
-      export:
-        enabled: ${OTEL_EXPORTER_ENABLED:false}
-  tracing:
-    export:
-      otlp:
-        enabled: ${OTEL_EXPORTER_ENABLED:false}
   endpoints:
     web:
       exposure:
         include: health,info,modulith,metrics
-  endpoint:
-    health:
-      probes:
-        enabled: true
-      show-details: never
-      group:
-        liveness:
-          include:
-            - livenessState
-        readiness:
-          include:
-            - readinessState
-  health:
-    livenessstate:
-      enabled: true
-    readinessstate:
-      enabled: true
-  info:
-    java:
-      enabled: true

@@ -35,11 +35,11 @@ import java.util.Set;
 
 /**
  * Method-secured operator REST endpoints exposing MCP server status, capability catalog,
- * OAuth2 token diagnostics, and HITL policy/approval controls.
+ * OAuth2 token diagnostics, and HITL policy/approval controls (isolated to {@code ROLE_ADMIN} + {@code SCOPE_ai-admin:*}).
  */
 @RestController
 @RequestMapping("/api/v1/admin")
-@PreAuthorize("hasRole('AGENT_CLIENT') and hasAuthority('SCOPE_mcp:tools:read')")
+@PreAuthorize("hasRole('ADMIN') and hasAuthority('SCOPE_ai-admin:read')")
 @RequiredArgsConstructor
 class McpAdminController {
 
@@ -74,23 +74,26 @@ class McpAdminController {
         return ResponseEntity.ok(this.catalogService.listPromptsAsync().join());
     }
 
-    @PreAuthorize("hasRole('AGENT_CLIENT') and hasAuthority('SCOPE_mcp:tools:execute')")
+    @PreAuthorize("hasRole('ADMIN') and hasAuthority('SCOPE_ai-admin:execute')")
     @PostMapping("/hitl/policy/mode")
-    ResponseEntity<PolicyView> setMode(@RequestParam ApprovalMode mode) {
+    ResponseEntity<PolicyView> setMode(
+            @RequestParam ApprovalMode mode,
+            @RequestParam(required = false) String conversationId
+    ) {
         this.approvalPolicy.setMode(mode);
-        return ResponseEntity.ok(currentPolicyView());
+        return ResponseEntity.ok(currentPolicyView(conversationId));
     }
 
     @GetMapping("/hitl/policy")
-    ResponseEntity<PolicyView> policy() {
-        return ResponseEntity.ok(currentPolicyView());
+    ResponseEntity<PolicyView> policy(@RequestParam(required = false) String conversationId) {
+        return ResponseEntity.ok(currentPolicyView(conversationId));
     }
 
-    @PreAuthorize("hasRole('AGENT_CLIENT') and hasAuthority('SCOPE_mcp:tools:execute')")
+    @PreAuthorize("hasRole('ADMIN') and hasAuthority('SCOPE_ai-admin:execute')")
     @PostMapping("/hitl/policy/reset")
-    ResponseEntity<PolicyView> resetAllowlist() {
-        this.approvalPolicy.resetSessionAllowlist();
-        return ResponseEntity.ok(currentPolicyView());
+    ResponseEntity<PolicyView> resetAllowlist(@RequestParam(required = false) String conversationId) {
+        this.approvalPolicy.resetSessionAllowlist(conversationId);
+        return ResponseEntity.ok(currentPolicyView(conversationId));
     }
 
     @GetMapping("/hitl/pending")
@@ -99,7 +102,7 @@ class McpAdminController {
         return ResponseEntity.ok(service != null ? service.listPending() : List.of());
     }
 
-    @PreAuthorize("hasRole('AGENT_CLIENT') and hasAuthority('SCOPE_mcp:tools:execute')")
+    @PreAuthorize("hasRole('ADMIN') and hasAuthority('SCOPE_ai-admin:execute')")
     @PostMapping("/hitl/decisions/{toolCallId}")
     ResponseEntity<DecisionResult> submitDecision(
             @PathVariable String toolCallId,
@@ -126,10 +129,10 @@ class McpAdminController {
                 .build());
     }
 
-    private PolicyView currentPolicyView() {
+    private PolicyView currentPolicyView(String conversationId) {
         return PolicyView.builder()
                 .mode(this.approvalPolicy.currentMode())
-                .sessionAllowlist(this.approvalPolicy.sessionAllowlist())
+                .sessionAllowlist(this.approvalPolicy.sessionAllowlist(conversationId))
                 .build();
     }
 

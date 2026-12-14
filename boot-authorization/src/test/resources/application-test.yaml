@@ -20,6 +20,8 @@ boot:
     resource-servers:
       boot-mcp:
         scope-prefix: "mcp:"
+      boot-ai-admin:
+        scope-prefix: "ai-admin:"
       boot-analytics:
         scope-prefix: "analytics:"
     clients:
@@ -29,6 +31,12 @@ boot:
         audiences: [ boot-mcp ]
         scopes: [ mcp:tools:read, mcp:tools:execute, mcp:resources:read, mcp:prompts:read ]
         roles: [ AGENT_CLIENT ]
+      boot-ai-admin:
+        client-secret: ai-admin-local-secret
+        tenant-id: default
+        audiences: [ boot-ai-admin ]
+        scopes: [ ai-admin:read, ai-admin:execute ]
+        roles: [ ADMIN ]
       analytics-admin:
         client-secret: analytics-admin-local-secret
         tenant-id: default

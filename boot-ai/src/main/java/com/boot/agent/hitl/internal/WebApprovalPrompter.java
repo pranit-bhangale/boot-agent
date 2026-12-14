@@ -2,90 +2,322 @@ package com.boot.agent.hitl.internal;
 
 import com.boot.agent.hitl.api.ApprovalDecision;
 import com.boot.agent.hitl.api.ApprovalPrompter;
+import com.boot.agent.hitl.api.HitlApprovalRequestedEvent;
+import com.boot.agent.hitl.api.HitlProperties;
 import com.boot.agent.hitl.api.ToolCallApprovalRequest;
 import com.boot.agent.hitl.api.WebApprovalService;
-import lombok.Builder;
+import jakarta.annotation.PreDestroy;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
+import org.springframework.context.ApplicationEventPublisher;
+import org.springframework.data.redis.core.StringRedisTemplate;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.core.RowMapper;
 import org.springframework.stereotype.Component;
 
-import java.util.Collections;
-import java.util.LinkedHashMap;
+import java.sql.Timestamp;
+import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CompletableFuture;
-import java.util.concurrent.atomic.AtomicReference;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.Executors;
+import java.util.concurrent.ScheduledExecutorService;
+import java.util.concurrent.TimeUnit;
 
 /**
- * Pure-web HITL {@link ApprovalPrompter} backed by an {@link AtomicReference} pending-approval queue.
- * Enabled only when {@code boot.agent.hitl.web-approval-enabled=true}; otherwise non-allowlisted tools
- * fail closed immediately without blocking public requests.
+ * PostgreSQL-persisted HITL {@link ApprovalPrompter} &amp; {@link WebApprovalService} with
+ * Redis Pub/Sub cross-replica wakeup and DB-poll fallback. No durable state is held in memory.
  */
+@Slf4j
 @Component
 @ConditionalOnProperty(prefix = "boot.agent.hitl", name = "web-approval-enabled", havingValue = "true")
 class WebApprovalPrompter implements ApprovalPrompter, WebApprovalService {
 
-    private static final int MAX_PENDING = 200;
+    static final String REDIS_DECISION_CHANNEL = "boot:ai:hitl:decisions";
 
-    private final AtomicReference<Map<String, PendingEntry>> pending = new AtomicReference<>(Map.of());
+    private static final String STATUS_PENDING = "PENDING";
+    private static final String STATUS_APPROVED_ONCE = "APPROVED_ONCE";
+    private static final String STATUS_APPROVED_SESSION = "APPROVED_SESSION";
+    private static final String STATUS_DENIED = "DENIED";
+    private static final String STATUS_ABORTED = "ABORTED";
+    private static final String STATUS_TIMED_OUT = "TIMED_OUT";
+
+    private static final String DELETE_NON_PENDING_BY_ID_SQL = """
+            DELETE FROM hitl_approval_requests
+            WHERE tool_call_id = ? AND status <> 'PENDING'
+            """;
+
+    private static final String INSERT_PENDING_SQL = """
+            INSERT INTO hitl_approval_requests (
+                tool_call_id, conversation_id, tool_name, arguments_json,
+                risk_tier, source, status, created_at, expires_at
+            ) VALUES (?, ?, ?, ?, ?, ?, 'PENDING', ?, ?)
+            """;
+
+    private static final String EXPIRE_STALE_SQL = """
+            UPDATE hitl_approval_requests
+            SET status = 'TIMED_OUT',
+                reason = 'Human approval timed out (fail-closed).',
+                resolved_at = ?
+            WHERE status = 'PENDING' AND expires_at < ?
+            """;
+
+    private static final String SELECT_PENDING_ALL_SQL = """
+            SELECT tool_call_id, conversation_id, tool_name, arguments_json,
+                   risk_tier, source, created_at, expires_at
+            FROM hitl_approval_requests
+            WHERE status = 'PENDING' AND expires_at >= ?
+            ORDER BY created_at ASC
+            """;
+
+    private static final String SELECT_PENDING_BY_CONV_SQL = """
+            SELECT tool_call_id, conversation_id, tool_name, arguments_json,
+                   risk_tier, source, created_at, expires_at
+            FROM hitl_approval_requests
+            WHERE conversation_id = ? AND status = 'PENDING' AND expires_at >= ?
+            ORDER BY created_at ASC
+            """;
+
+    private static final String UPDATE_DECISION_SQL = """
+            UPDATE hitl_approval_requests
+            SET status = ?, reason = ?, allow_for_session = ?, abort_turn = ?, resolved_at = ?
+            WHERE tool_call_id = ? AND status = 'PENDING' AND expires_at >= ?
+            """;
+
+    private static final String UPDATE_DECISION_BY_CONV_SQL = """
+            UPDATE hitl_approval_requests
+            SET status = ?, reason = ?, allow_for_session = ?, abort_turn = ?, resolved_at = ?
+            WHERE tool_call_id = ? AND conversation_id = ? AND status = 'PENDING' AND expires_at >= ?
+            """;
+
+    private static final String SELECT_DECISION_SQL = """
+            SELECT status, reason, allow_for_session, abort_turn
+            FROM hitl_approval_requests
+            WHERE tool_call_id = ?
+            """;
+
+    private static final String MARK_TIMED_OUT_SQL = """
+            UPDATE hitl_approval_requests
+            SET status = 'TIMED_OUT',
+                reason = 'Human approval timed out or failed (fail-closed).',
+                resolved_at = ?
+            WHERE tool_call_id = ? AND status = 'PENDING'
+            """;
+
+    private static final RowMapper<ToolCallApprovalRequest> REQUEST_ROW_MAPPER = (rs, rowNum) ->
+            ToolCallApprovalRequest.builder()
+                    .toolCallId(rs.getString("tool_call_id"))
+                    .conversationId(rs.getString("conversation_id"))
+                    .toolName(rs.getString("tool_name"))
+                    .argumentsJson(rs.getString("arguments_json"))
+                    .riskTier(rs.getString("risk_tier"))
+                    .source(rs.getString("source"))
+                    .createdAt(rs.getTimestamp("created_at").toInstant())
+                    .expiresAt(rs.getTimestamp("expires_at").toInstant())
+                    .build();
+
+    private final JdbcTemplate jdbcTemplate;
+    private final HitlProperties hitlProperties;
+    private final ApplicationEventPublisher events;
+    private final StringRedisTemplate redisTemplate;
+    private final Map<String, CompletableFuture<ApprovalDecision>> localWaiters = new ConcurrentHashMap<>();
+    private final ScheduledExecutorService waiterPoller = Executors.newSingleThreadScheduledExecutor(
+            r -> Thread.ofVirtual().name("hitl-db-poller-", 0).unstarted(r)
+    );
+
+    WebApprovalPrompter(
+            JdbcTemplate jdbcTemplate,
+            HitlProperties hitlProperties,
+            ApplicationEventPublisher events,
+            ObjectProvider<StringRedisTemplate> redisTemplateProvider
+    ) {
+        this.jdbcTemplate = jdbcTemplate;
+        this.hitlProperties = hitlProperties;
+        this.events = events;
+        this.redisTemplate = hitlProperties.redisPubsubEnabled() ? redisTemplateProvider.getIfAvailable() : null;
+        this.waiterPoller.scheduleWithFixedDelay(this::pollActiveWaiters, 250, 250, TimeUnit.MILLISECONDS);
+    }
 
     @Override
     public CompletableFuture<ApprovalDecision> promptAsync(ToolCallApprovalRequest request) {
-        CompletableFuture<ApprovalDecision> future = new CompletableFuture<>();
-        PendingEntry entry = PendingEntry.builder()
-                .request(request)
-                .future(future)
+        Instant now = request.createdAt() != null ? request.createdAt() : Instant.now();
+        Instant expiresAt = request.expiresAt() != null
+                ? request.expiresAt()
+                : now.plus(this.hitlProperties.approvalTimeout());
+        String conversationId = (request.conversationId() != null && !request.conversationId().isBlank())
+                ? request.conversationId()
+                : "__default__";
+        ToolCallApprovalRequest normalized = request.toBuilder()
+                .conversationId(conversationId)
+                .createdAt(now)
+                .expiresAt(expiresAt)
                 .build();
-        this.pending.updateAndGet(current -> {
-            LinkedHashMap<String, PendingEntry> next = new LinkedHashMap<>(current.size() + 1);
-            next.putAll(current);
-            while (next.size() >= MAX_PENDING) {
-                var it = next.entrySet().iterator();
-                if (it.hasNext()) {
-                    PendingEntry evicted = it.next().getValue();
-                    evicted.future().complete(ApprovalDecision.deny("Approval queue capacity exceeded (fail-closed)."));
-                    it.remove();
-                } else {
-                    break;
-                }
-            }
-            next.put(request.toolCallId(), entry);
-            return Collections.unmodifiableMap(next);
-        });
-        future.whenComplete((ignoredDecision, ignoredError) -> removePending(request.toolCallId()));
-        return future;
-    }
 
-    private PendingEntry removePending(String toolCallId) {
-        final PendingEntry[] removed = new PendingEntry[1];
-        this.pending.updateAndGet(current -> {
-            PendingEntry found = current.get(toolCallId);
-            if (found == null) return current;
-            removed[0] = found;
-            LinkedHashMap<String, PendingEntry> next = new LinkedHashMap<>(current);
-            next.remove(toolCallId);
-            return Collections.unmodifiableMap(next);
+        expireStalePending(now);
+        this.jdbcTemplate.update(DELETE_NON_PENDING_BY_ID_SQL, normalized.toolCallId());
+        this.jdbcTemplate.update(
+                INSERT_PENDING_SQL,
+                normalized.toolCallId(),
+                normalized.conversationId(),
+                normalized.toolName(),
+                normalized.argumentsJson() != null ? normalized.argumentsJson() : "{}",
+                normalized.riskTier() != null ? normalized.riskTier() : "EXECUTION",
+                normalized.source() != null ? normalized.source() : "mcp-or-local",
+                Timestamp.from(now),
+                Timestamp.from(expiresAt)
+        );
+
+        CompletableFuture<ApprovalDecision> future = new CompletableFuture<>();
+        this.localWaiters.put(normalized.toolCallId(), future);
+        future.whenComplete((decision, ex) -> {
+            this.localWaiters.remove(normalized.toolCallId(), future);
+            if (ex != null) {
+                this.jdbcTemplate.update(MARK_TIMED_OUT_SQL, Timestamp.from(Instant.now()), normalized.toolCallId());
+            }
         });
-        return removed[0];
+
+        this.events.publishEvent(new HitlApprovalRequestedEvent(normalized));
+        return future;
     }
 
     @Override
     public List<ToolCallApprovalRequest> listPending() {
-        return this.pending.get()
-                .values()
-                .stream()
-                .map(PendingEntry::request)
-                .toList();
+        Instant now = Instant.now();
+        expireStalePending(now);
+        return this.jdbcTemplate.query(SELECT_PENDING_ALL_SQL, REQUEST_ROW_MAPPER, Timestamp.from(now));
+    }
+
+    @Override
+    public List<ToolCallApprovalRequest> listPendingForConversation(String conversationId) {
+        if (conversationId == null || conversationId.isBlank()) {
+            return List.of();
+        }
+        Instant now = Instant.now();
+        expireStalePending(now);
+        return this.jdbcTemplate.query(
+                SELECT_PENDING_BY_CONV_SQL,
+                REQUEST_ROW_MAPPER,
+                conversationId.trim(),
+                Timestamp.from(now)
+        );
     }
 
     @Override
     public boolean submitDecision(String toolCallId, ApprovalDecision decision) {
-        PendingEntry entry = removePending(toolCallId);
-        if (entry == null) return false;
-        entry.future().complete(decision != null ? decision : ApprovalDecision.deny("Empty operator decision."));
+        return applyDecision(null, toolCallId, decision);
+    }
+
+    @Override
+    public boolean submitDecisionForConversation(String conversationId, String toolCallId, ApprovalDecision decision) {
+        if (conversationId == null || conversationId.isBlank()) {
+            return false;
+        }
+        return applyDecision(conversationId.trim(), toolCallId, decision);
+    }
+
+    void onDecisionSignal(String toolCallId) {
+        if (toolCallId == null || toolCallId.isBlank()) return;
+        resolveWaiterFromDatabase(toolCallId.trim());
+    }
+
+    private boolean applyDecision(String requiredConversationId, String toolCallId, ApprovalDecision decision) {
+        if (toolCallId == null || toolCallId.isBlank()) return false;
+        ApprovalDecision effective = decision != null ? decision : ApprovalDecision.deny("Empty operator decision.");
+        Instant now = Instant.now();
+        expireStalePending(now);
+        String status = toStatus(effective);
+        int updated = requiredConversationId == null
+                ? this.jdbcTemplate.update(
+                UPDATE_DECISION_SQL,
+                status,
+                effective.reason(),
+                effective.allowForSession(),
+                effective.abortTurn(),
+                Timestamp.from(now),
+                toolCallId.trim(),
+                Timestamp.from(now)
+        )
+                : this.jdbcTemplate.update(
+                UPDATE_DECISION_BY_CONV_SQL,
+                status,
+                effective.reason(),
+                effective.allowForSession(),
+                effective.abortTurn(),
+                Timestamp.from(now),
+                toolCallId.trim(),
+                requiredConversationId,
+                Timestamp.from(now)
+        );
+        if (updated == 0) {
+            return false;
+        }
+        CompletableFuture<ApprovalDecision> local = this.localWaiters.remove(toolCallId.trim());
+        if (local != null) {
+            local.complete(effective);
+        }
+        publishDecisionSignal(toolCallId.trim());
         return true;
     }
 
-    @Builder
-    private record PendingEntry(ToolCallApprovalRequest request, CompletableFuture<ApprovalDecision> future) {
+    private void pollActiveWaiters() {
+        if (this.localWaiters.isEmpty()) return;
+        expireStalePending(Instant.now());
+        for (String toolCallId : this.localWaiters.keySet()) {
+            resolveWaiterFromDatabase(toolCallId);
+        }
+    }
+
+    private void resolveWaiterFromDatabase(String toolCallId) {
+        CompletableFuture<ApprovalDecision> waiter = this.localWaiters.get(toolCallId);
+        if (waiter == null || waiter.isDone()) return;
+        List<ApprovalDecision> decisions = this.jdbcTemplate.query(
+                SELECT_DECISION_SQL,
+                (rs, rowNum) -> {
+                    String status = rs.getString("status");
+                    if (STATUS_PENDING.equals(status)) return null;
+                    boolean approved = STATUS_APPROVED_ONCE.equals(status) || STATUS_APPROVED_SESSION.equals(status);
+                    boolean allowSession = rs.getBoolean("allow_for_session");
+                    boolean abortTurn = rs.getBoolean("abort_turn");
+                    String reason = rs.getString("reason");
+                    return ApprovalDecision.builder()
+                            .approved(approved)
+                            .allowForSession(allowSession)
+                            .abortTurn(abortTurn)
+                            .reason(reason)
+                            .build();
+                },
+                toolCallId
+        );
+        if (!decisions.isEmpty() && decisions.getFirst() != null) {
+            if (this.localWaiters.remove(toolCallId, waiter)) {
+                waiter.complete(decisions.getFirst());
+            }
+        }
+    }
+
+    private void expireStalePending(Instant now) {
+        this.jdbcTemplate.update(EXPIRE_STALE_SQL, Timestamp.from(now), Timestamp.from(now));
+    }
+
+    private void publishDecisionSignal(String toolCallId) {
+        if (this.redisTemplate == null) return;
+        try {
+            this.redisTemplate.convertAndSend(REDIS_DECISION_CHANNEL, toolCallId);
+        } catch (Exception ex) {
+            log.debug("[HITL] Redis Pub/Sub signal skipped (DB poller fallback active): {}", ex.getMessage());
+        }
+    }
+
+    private static String toStatus(ApprovalDecision decision) {
+        if (decision.abortTurn()) return STATUS_ABORTED;
+        if (!decision.approved()) return STATUS_DENIED;
+        return decision.allowForSession() ? STATUS_APPROVED_SESSION : STATUS_APPROVED_ONCE;
+    }
+
+    @PreDestroy
+    void shutdown() {
+        this.waiterPoller.shutdownNow();
     }
 }

@@ -210,4 +210,34 @@ class GuardrailAndHitlTests {
         assertThat(executions.get()).isEqualTo(2);
         assertThat(StubPrompterConfig.PROMPT_COUNT.get()).isEqualTo(2);
     }
+
+    @Test
+    void isolatesHitlAllowlistUsingToolContextAcrossReactorThreadSwitches() {
+        ToolCallback sampleTool = FunctionToolCallback
+                .builder("echo-tool", (Map<String, String> input) -> "{\"ok\":true}")
+                .description("Echoes ok")
+                .inputType(Map.class)
+                .build();
+
+        AssistantMessage assistantMsg = AssistantMessage.builder()
+                .toolCalls(List.of(new AssistantMessage.ToolCall("call-tc", "function", "echo-tool", "{\"msg\":\"ok\"}")))
+                .build();
+        ChatResponse response = ChatResponse.builder()
+                .generations(List.of(new Generation(assistantMsg)))
+                .build();
+
+        HitlConversationContext.clear();
+        Prompt promptConv1 = new Prompt(
+                "Run echo-tool",
+                ToolCallingChatOptions.builder()
+                        .toolCallbacks(sampleTool)
+                        .toolContext(Map.of(HitlConversationContext.TOOL_CONTEXT_KEY, "conv-reactor-1"))
+                        .build()
+        );
+        StubPrompterConfig.NEXT_DECISION.set(ApprovalDecision.allowSession());
+        toolCallingManager.executeToolCalls(promptConv1, response);
+
+        assertThat(approvalPolicy.requiresApproval("conv-reactor-1", "echo-tool", false)).isFalse();
+        assertThat(approvalPolicy.requiresApproval("conv-reactor-2", "echo-tool", false)).isTrue();
+    }
 }

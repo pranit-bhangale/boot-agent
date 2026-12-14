@@ -19,6 +19,7 @@ public record HitlProperties(
         @NotNull @DefaultValue("STRICT") ApprovalMode mode,
         @NotNull @DefaultValue("60s") Duration approvalTimeout,
         @DefaultValue("false") boolean webApprovalEnabled,
+        @DefaultValue("true") boolean redisPubsubEnabled,
         @DefaultValue("toolSearchTool") List<String> exemptInternalTools,
         List<String> autoApprovedReadOnlyTools
 ) {
