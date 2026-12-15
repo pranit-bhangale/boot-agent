@@ -2,15 +2,10 @@
 <html lang="en">
 <head>
     <meta charset="utf-8"/>
-    <meta
-            content="width=device-width,initial-scale=1,viewport-fit=cover"
-            name="viewport"
-    />
+    <meta content="width=device-width,initial-scale=1,viewport-fit=cover" name="viewport"/>
     <title>boot-agent — Security Guardrails, HITL, MCP, Kafka, Redis &amp; Postgres Live Flow</title>
-    <link
-            href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;600;700&family=IBM+Plex+Mono:wght@400;500&display=swap"
-            rel="stylesheet"
-    />
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;600;700&family=IBM+Plex+Mono:wght@400;500&display=swap"
+          rel="stylesheet"/>
     <style>
         :root {
             color-scheme: light;
@@ -32,35 +27,27 @@
             --edge-f: #e8f1ff;
             --edge-s: #93b8f5;
             --edge-t: #1d4ed8;
-
             --sec-f: #f1ebfe;
             --sec-s: #b59df2;
             --sec-t: #6d28d9;
-
             --guard-f: #fff1f2;
             --guard-s: #fda4af;
             --guard-t: #be123c;
-
             --hitl-f: #fef7e0;
             --hitl-s: #f3c65f;
             --hitl-t: #b45309;
-
             --ai-f: #ecfdf5;
             --ai-s: #6ee7b7;
             --ai-t: #047857;
-
             --kafka-f: #e0f7fa;
             --kafka-s: #5ecad8;
             --kafka-t: #0e7490;
-
             --redis-f: #fceef2;
             --redis-s: #eba5ba;
             --redis-t: #db2777;
-
             --db-f: #edf2f7;
             --db-s: #9aa7b8;
             --db-t: #334155;
-
             --ch-f: #eef2ff;
             --ch-s: #a5b4fc;
             --ch-t: #4338ca;
@@ -79,39 +66,30 @@
                 --svg-sub: #cbd5e1;
                 --svg-edge: #e2e8f0;
                 --line: #233140;
-
                 --edge-f: #11223b;
                 --edge-s: #2e5fa8;
                 --edge-t: #60a5fa;
-
                 --sec-f: #1f1638;
                 --sec-s: #5e3fa8;
                 --sec-t: #c4b5fd;
-
                 --guard-f: #2c121b;
                 --guard-s: #9f2d4c;
                 --guard-t: #fda4af;
-
                 --hitl-f: #2a1f0d;
                 --hitl-s: #8a5e19;
                 --hitl-t: #fbbf24;
-
                 --ai-f: #0e2821;
                 --ai-s: #1e7558;
                 --ai-t: #34d399;
-
                 --kafka-f: #0d2831;
                 --kafka-s: #1f7488;
                 --kafka-t: #22d3ee;
-
                 --redis-f: #2b141f;
                 --redis-s: #8f2a4a;
                 --redis-t: #fb7185;
-
                 --db-f: #17202b;
                 --db-s: #425264;
                 --db-t: #94a3b8;
-
                 --ch-f: #171b38;
                 --ch-s: #4854a8;
                 --ch-t: #818cf8;
@@ -130,39 +108,30 @@
             --svg-sub: #cbd5e1;
             --svg-edge: #e2e8f0;
             --line: #233140;
-
             --edge-f: #11223b;
             --edge-s: #2e5fa8;
             --edge-t: #60a5fa;
-
             --sec-f: #1f1638;
             --sec-s: #5e3fa8;
             --sec-t: #c4b5fd;
-
             --guard-f: #2c121b;
             --guard-s: #9f2d4c;
             --guard-t: #fda4af;
-
             --hitl-f: #2a1f0d;
             --hitl-s: #8a5e19;
             --hitl-t: #fbbf24;
-
             --ai-f: #0e2821;
             --ai-s: #1e7558;
             --ai-t: #34d399;
-
             --kafka-f: #0d2831;
             --kafka-s: #1f7488;
             --kafka-t: #22d3ee;
-
             --redis-f: #2b141f;
             --redis-s: #8f2a4a;
             --redis-t: #fb7185;
-
             --db-f: #17202b;
             --db-s: #425264;
             --db-t: #94a3b8;
-
             --ch-f: #171b38;
             --ch-s: #4854a8;
             --ch-t: #818cf8;
@@ -208,14 +177,6 @@
             gap: 14px;
         }
 
-        header {
-            display: flex;
-            flex-wrap: wrap;
-            align-items: flex-end;
-            justify-content: space-between;
-            gap: 10px 24px;
-        }
-
         h1 {
             font-family: var(--font-display);
             font-weight: 700;
@@ -231,12 +192,6 @@
             line-height: 1.45;
         }
 
-        .badges {
-            display: flex;
-            flex-wrap: wrap;
-            gap: 8px;
-        }
-
         .badge {
             font: 500 0.72rem var(--font-mono);
             padding: 4px 10px;
@@ -244,12 +199,10 @@
             background: var(--surface);
             border: 1px solid var(--line);
             color: var(--muted);
+            white-space: nowrap;
         }
 
-        .badge strong {
-            color: var(--fg);
-        }
-
+        /* Controls */
         .controls {
             display: flex;
             flex-wrap: wrap;
@@ -262,8 +215,7 @@
             border: 1px solid var(--line);
         }
 
-        .filters,
-        .actions {
+        .filters, .actions {
             display: flex;
             flex-wrap: wrap;
             align-items: center;
@@ -291,7 +243,7 @@
             color: #fff;
         }
 
-        button:focus-visible {
+        button:focus-visible, .step-card:focus-visible {
             outline: 2px solid var(--edge-t);
             outline-offset: 2px;
         }
@@ -320,7 +272,121 @@
             display: inline-block;
         }
 
-        /* Interactive Pan & Zoom Canvas */
+        /* Collapsible panels (minimize / maximize) */
+        .panel {
+            background: var(--surface);
+            border: 1px solid var(--line);
+            border-radius: 14px;
+            padding: 12px 16px;
+        }
+
+        .panel-head {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+        }
+
+        .panel-head h2 {
+            font-family: var(--font-display);
+            font-size: 0.95rem;
+            margin: 0;
+        }
+
+        .panel-tools {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .collapse-btn {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            padding: 4px 10px;
+            font: 600 0.74rem var(--font-mono);
+        }
+
+        .collapse-btn .chev {
+            display: inline-block;
+            transition: transform 0.25s ease;
+        }
+
+        .panel.collapsed .collapse-btn .chev {
+            transform: rotate(-90deg);
+        }
+
+        .collapsible {
+            display: grid;
+            grid-template-rows: 1fr;
+            margin-top: 10px;
+            transition: grid-template-rows 0.25s ease, margin-top 0.25s ease, opacity 0.2s ease;
+        }
+
+        .collapsible > .collapsible-inner {
+            overflow: hidden;
+            min-height: 0;
+        }
+
+        .panel.collapsed .collapsible {
+            grid-template-rows: 0fr;
+            margin-top: 0;
+            opacity: 0;
+        }
+
+        /* Pipeline stepper */
+        .pipeline-steps {
+            display: grid;
+            grid-template-columns: repeat(7, minmax(130px, 1fr));
+            gap: 8px;
+        }
+
+        @media (max-width: 1200px) {
+            .pipeline-steps {
+                grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+            }
+        }
+
+        .step-card {
+            padding: 8px 10px;
+            border-radius: 9px;
+            background: var(--surface-2);
+            border: 1px solid var(--line);
+            cursor: pointer;
+            transition: border-color 0.15s, transform 0.15s;
+        }
+
+        .step-card:hover {
+            border-color: var(--edge-t);
+            transform: translateY(-1px);
+        }
+
+        .step-card.active {
+            border-color: var(--guard-t);
+            box-shadow: 0 0 0 1px var(--guard-t) inset;
+        }
+
+        .step-num {
+            font: 600 0.68rem var(--font-mono);
+            color: var(--muted);
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+        }
+
+        .step-title {
+            font: 600 0.8rem var(--font-display);
+            margin: 2px 0;
+            color: var(--fg);
+        }
+
+        .step-meta {
+            font: 500 0.7rem var(--font-mono);
+            color: var(--muted);
+            line-height: 1.3;
+        }
+
+        /* Canvas */
         .canvas-shell {
             position: relative;
             width: 100%;
@@ -399,165 +465,22 @@
             opacity: 0.92;
         }
 
-        /* Pipeline Stepper Strip */
-        .pipeline-strip {
-            background: var(--surface);
-            border: 1px solid var(--line);
-            border-radius: 14px;
-            padding: 12px 16px;
-            display: flex;
-            flex-direction: column;
-            gap: 10px;
-        }
-
-        .pipeline-head {
-            display: flex;
-            flex-wrap: wrap;
-            align-items: center;
-            justify-content: space-between;
-            gap: 8px;
-        }
-
-        .pipeline-head h2 {
-            font-family: var(--font-display);
-            font-size: 0.95rem;
-            margin: 0;
-        }
-
-        .pipeline-steps {
-            display: grid;
-            grid-template-columns: repeat(7, minmax(130px, 1fr));
-            gap: 8px;
-        }
-
-        @media (max-width: 1200px) {
-            .pipeline-steps {
-                grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
-            }
-        }
-
-        .step-card {
-            padding: 8px 10px;
-            border-radius: 9px;
-            background: var(--surface-2);
-            border: 1px solid var(--line);
-            cursor: pointer;
-            transition: border-color 0.15s, transform 0.15s;
-        }
-
-        .step-card:hover {
-            border-color: var(--edge-t);
-            transform: translateY(-1px);
-        }
-
-        .step-card.active {
-            border-color: var(--guard-t);
-            box-shadow: 0 0 0 1px var(--guard-t) inset;
-        }
-
-        .step-num {
-            font: 600 0.68rem var(--font-mono);
-            color: var(--muted);
-            text-transform: uppercase;
-            letter-spacing: 0.05em;
-        }
-
-        .step-title {
-            font: 600 0.8rem var(--font-display);
-            margin: 2px 0;
-            color: var(--fg);
-        }
-
-        .step-meta {
-            font: 500 0.7rem var(--font-mono);
-            color: var(--muted);
-            line-height: 1.3;
-        }
-
-        /* Bottom 3-Column Inspector & Telemetry */
-        .bottom-deck {
-            display: grid;
-            grid-template-columns: 1.15fr 1fr 1fr;
-            gap: 14px;
-            align-items: stretch;
-        }
-
-        @media (max-width: 1120px) {
-            .bottom-deck {
-                grid-template-columns: 1fr;
-            }
-        }
-
-        .panel {
-            background: var(--surface);
-            border: 1px solid var(--line);
-            border-radius: 14px;
-            padding: 15px 16px;
-            display: flex;
-            flex-direction: column;
-            gap: 12px;
-        }
-
-        .panel h2 {
-            font-family: var(--font-display);
-            font-size: 0.98rem;
-            margin: 0;
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
-            gap: 8px;
-        }
-
-        .kv {
-            display: grid;
-            grid-template-columns: 102px 1fr;
-            gap: 6px 10px;
-            font-size: 0.8rem;
-            margin: 0;
-        }
-
-        .kv dt {
-            color: var(--muted);
-            font-weight: 500;
-        }
-
-        .kv dd {
-            margin: 0;
-            font-family: var(--font-mono);
-            font-size: 0.74rem;
-            word-break: break-word;
-            line-height: 1.38;
-        }
-
-        .pill-list {
-            display: flex;
-            flex-wrap: wrap;
-            gap: 6px;
-        }
-
-        .pill {
-            font: 500 0.71rem var(--font-mono);
-            padding: 3px 8px;
-            border-radius: 6px;
-            background: var(--surface-2);
-            border: 1px solid var(--line);
-        }
-
+        /* Live feed */
         .feed {
             display: flex;
             flex-direction: column;
             gap: 6px;
-            max-height: 250px;
+            max-height: 300px;
             overflow-y: auto;
-            font: 400 0.73rem var(--font-mono);
+            font: 400 0.76rem var(--font-mono);
         }
 
         .feed-item {
-            padding: 6px 9px;
+            padding: 6px 10px;
             border-radius: 7px;
             background: var(--surface-2);
             border-left: 3px solid var(--edge-t);
-            line-height: 1.38;
+            line-height: 1.4;
         }
 
         .feed-item.guard {
@@ -588,50 +511,7 @@
             border-left-color: var(--ch-t);
         }
 
-        .health-scroll {
-            max-height: 250px;
-            overflow-y: auto;
-        }
-
-        .health-table {
-            width: 100%;
-            border-collapse: collapse;
-            font-size: 0.75rem;
-        }
-
-        .health-table th,
-        .health-table td {
-            padding: 5px 6px;
-            border-bottom: 1px solid var(--line);
-            text-align: left;
-        }
-
-        .health-table th {
-            color: var(--muted);
-            font-weight: 600;
-            position: sticky;
-            top: 0;
-            background: var(--surface);
-        }
-
-        .status-dot {
-            display: inline-block;
-            width: 8px;
-            height: 8px;
-            border-radius: 50%;
-            margin-right: 6px;
-            background: var(--muted);
-        }
-
-        .status-dot.up {
-            background: #10b981;
-        }
-
-        .status-dot.down {
-            background: #ef4444;
-        }
-
-        /* SVG Group & Node Styling */
+        /* SVG groups & nodes */
         .box {
             stroke-width: 1.6;
         }
@@ -652,8 +532,7 @@
             cursor: pointer;
         }
 
-        .node-group:hover .node,
-        .node-group.selected .node {
+        .node-group:hover .node, .node-group.selected .node {
             stroke-width: 2.8;
             filter: drop-shadow(0 4px 10px rgba(0, 0, 0, 0.22));
         }
@@ -775,7 +654,6 @@
             stroke: var(--ch-s);
         }
 
-        /* Override inner card stroke inside boot-ai mixed container */
         .node-guard {
             stroke: var(--guard-s) !important;
         }
@@ -963,19 +841,21 @@
             .flow {
                 animation: none;
             }
+
+            .collapsible, .collapse-btn .chev {
+                transition: none;
+            }
         }
     </style>
 </head>
 <body>
 <div class="wrap">
     <header>
-        <div>
-            <h1>boot-agent — End-to-End Security Guardrails, HITL, MCP &amp; Kafka Architecture</h1>
-            <p class="sub">
-                Java 25 • Spring Boot 4.2 • Spring AI 2.1 • Spring Security 7 • 4-Phase Guardrails &rarr; Risk-Based
-                HITL &rarr; OAuth 2.1 MCP &rarr; Kafka &rarr; ClickHouse + Redis + PostgreSQL
-            </p>
-        </div>
+        <h1>boot-agent — End-to-End Security Guardrails, HITL, MCP &amp; Kafka Architecture</h1>
+        <p class="sub">
+            Java 25 • Spring Boot 4.2 • Spring AI 2.1 • Spring Security 7 • 4-Phase Guardrails &rarr; Risk-Based
+            HITL &rarr; OAuth 2.1 MCP &rarr; Kafka &rarr; ClickHouse + Redis + PostgreSQL
+        </p>
     </header>
 
     <div class="controls">
@@ -989,7 +869,6 @@
         </div>
         <div class="actions">
             <button aria-pressed="false" id="toggle" type="button">Pause Flow</button>
-            <button id="probe-btn" type="button">Probe Local Health</button>
             <button id="theme-btn" type="button">Theme: Auto</button>
         </div>
     </div>
@@ -1006,52 +885,69 @@
         <li><span class="swatch" style="background: var(--db-t)"></span>PostgreSQL 17 Isolated DBs</li>
     </ul>
 
-    <!-- End-to-End Request Lifecycle Strip -->
-    <section aria-label="Guardrail and HITL execution sequence" class="pipeline-strip">
-        <div class="pipeline-head">
+    <!-- Real-Time Request Lifecycle (minimize / maximize) -->
+    <section aria-label="Guardrail and HITL execution sequence" class="panel" id="lifecycle-panel">
+        <div class="panel-head">
             <h2>Real-Time Request Lifecycle (Click any stage to highlight &amp; inspect)</h2>
-            <span class="badge">Fail-Closed Execution Order</span>
+            <div class="panel-tools">
+                <span class="badge">Fail-Closed Execution Order</span>
+                <button aria-controls="lifecycle-body" aria-expanded="true" class="collapse-btn"
+                        data-collapse="lifecycle-panel" type="button">
+                    <span aria-hidden="true" class="chev">&#9660;</span><span class="collapse-label">Minimize</span>
+                </button>
+            </div>
         </div>
-        <div class="pipeline-steps">
-            <div class="step-card" data-jump-flow="guardrail" data-jump-node="chat-ingress">
-                <div class="step-num">Step 1 • Ingress</div>
-                <div class="step-title">Rate Limit &amp; Session</div>
-                <div class="step-meta">ChatRateLimiter (Redis Lua ZSET) + UUID Session</div>
-            </div>
-            <div class="step-card" data-jump-flow="guardrail" data-jump-node="guardrail-input">
-                <div class="step-num">Step 2 • Phase 1</div>
-                <div class="step-title">Input Guardrail</div>
-                <div class="step-meta">Length, Blocked Words, Injection Regex, Topic Scope</div>
-            </div>
-            <div class="step-card" data-jump-flow="guardrail" data-jump-node="agent-llm">
-                <div class="step-num">Step 3 • LLM + Memory</div>
-                <div class="step-title">ChatClient + Trace</div>
-                <div class="step-meta">SessionAdvisors (PG) + ToolSearch + TraceAspect</div>
-            </div>
-            <div class="step-card" data-jump-flow="guardrail" data-jump-node="hitl-engine">
-                <div class="step-num">Step 4 • Phase 2 &amp; HITL</div>
-                <div class="step-title">Tool Args &amp; Approval</div>
-                <div class="step-meta">SSRF/SQLi Check &rarr; RISK_BASED HITL (Redis Pub/Sub)</div>
-            </div>
-            <div class="step-card" data-jump-flow="mcp" data-jump-node="boot-mcp-core">
-                <div class="step-num">Step 5 • MCP Call</div>
-                <div class="step-title">OAuth2 Tool Dispatch</div>
-                <div class="step-meta">Bearer JWT (aud=boot-mcp) &rarr; ConnectorAuthorizer</div>
-            </div>
-            <div class="step-card" data-jump-flow="guardrail" data-jump-node="guardrail-output">
-                <div class="step-num">Step 6 • Phase 3 &amp; 4</div>
-                <div class="step-title">Redact &amp; Output Check</div>
-                <div class="step-meta">ToolResult Redact + Buffered Output Leak Filter</div>
-            </div>
-            <div class="step-card" data-jump-flow="kafka" data-jump-node="kafka-broker">
-                <div class="step-num">Step 7 • Kafka &amp; OLAP</div>
-                <div class="step-title">Trace &rarr; ClickHouse</div>
-                <div class="step-meta">KafkaAnalyticsTraceSink &rarr; ClickHouse &rarr; Admin SSE</div>
+        <div class="collapsible" id="lifecycle-body">
+            <div class="collapsible-inner">
+                <div class="pipeline-steps">
+                    <div class="step-card" data-jump-flow="guardrail" data-jump-node="chat-ingress" role="button"
+                         tabindex="0">
+                        <div class="step-num">Step 1 • Ingress</div>
+                        <div class="step-title">Rate Limit &amp; Session</div>
+                        <div class="step-meta">ChatRateLimiter (Redis Lua ZSET) + UUID Session</div>
+                    </div>
+                    <div class="step-card" data-jump-flow="guardrail" data-jump-node="guardrail-input" role="button"
+                         tabindex="0">
+                        <div class="step-num">Step 2 • Phase 1</div>
+                        <div class="step-title">Input Guardrail</div>
+                        <div class="step-meta">Length, Blocked Words, Injection Regex, Topic Scope</div>
+                    </div>
+                    <div class="step-card" data-jump-flow="guardrail" data-jump-node="agent-llm" role="button"
+                         tabindex="0">
+                        <div class="step-num">Step 3 • LLM + Memory</div>
+                        <div class="step-title">ChatClient + Trace</div>
+                        <div class="step-meta">SessionAdvisors (PG) + ToolSearch + TraceAspect</div>
+                    </div>
+                    <div class="step-card" data-jump-flow="guardrail" data-jump-node="hitl-engine" role="button"
+                         tabindex="0">
+                        <div class="step-num">Step 4 • Phase 2 &amp; HITL</div>
+                        <div class="step-title">Tool Args &amp; Approval</div>
+                        <div class="step-meta">SSRF/SQLi Check &rarr; RISK_BASED HITL (Redis Pub/Sub)</div>
+                    </div>
+                    <div class="step-card" data-jump-flow="mcp" data-jump-node="boot-mcp-core" role="button"
+                         tabindex="0">
+                        <div class="step-num">Step 5 • MCP Call</div>
+                        <div class="step-title">OAuth2 Tool Dispatch</div>
+                        <div class="step-meta">Bearer JWT (aud=boot-mcp) &rarr; ConnectorAuthorizer</div>
+                    </div>
+                    <div class="step-card" data-jump-flow="guardrail" data-jump-node="guardrail-output" role="button"
+                         tabindex="0">
+                        <div class="step-num">Step 6 • Phase 3 &amp; 4</div>
+                        <div class="step-title">Redact &amp; Output Check</div>
+                        <div class="step-meta">ToolResult Redact + Buffered Output Leak Filter</div>
+                    </div>
+                    <div class="step-card" data-jump-flow="kafka" data-jump-node="kafka-broker" role="button"
+                         tabindex="0">
+                        <div class="step-num">Step 7 • Kafka &amp; OLAP</div>
+                        <div class="step-title">Trace &rarr; ClickHouse</div>
+                        <div class="step-meta">KafkaAnalyticsTraceSink &rarr; ClickHouse &rarr; Admin SSE</div>
+                    </div>
+                </div>
             </div>
         </div>
     </section>
 
-    <!-- Full-Width Interactive Pan & Zoom Canvas -->
+    <!-- Interactive pan & zoom canvas -->
     <div aria-label="Interactive architecture canvas" class="canvas-shell" id="canvas-shell">
         <div class="canvas-stage" id="canvas-stage">
             <svg
@@ -1100,9 +996,7 @@
                     </marker>
                 </defs>
 
-                <!-- ============================================================
-                     COLUMN 1: CLIENTS & KEY-PILOT (x: 24..234)
-                ============================================================ -->
+                <!-- COLUMN 1: CLIENTS & KEY-PILOT -->
                 <g class="edge">
                     <rect class="box" height="320" rx="14" width="210" x="24" y="46"/>
                     <text class="gl" x="40" y="70">Clients &amp; Surfaces</text>
@@ -1142,9 +1036,7 @@
                     </g>
                 </g>
 
-                <!-- ============================================================
-                     COLUMN 2: NGINX GATEWAY & OAUTH 2.1 AUTH (x: 310..560)
-                ============================================================ -->
+                <!-- COLUMN 2: NGINX GATEWAY & OAUTH 2.1 AUTH -->
                 <g class="edge">
                     <rect class="box" height="202" rx="14" width="250" x="310" y="46"/>
                     <text class="gl" x="326" y="70">Edge Proxy (:80)</text>
@@ -1183,9 +1075,7 @@
                     </g>
                 </g>
 
-                <!-- ============================================================
-                     COLUMN 3: BOOT-AI GUARDRAILS, HITL & AGENT (x: 640..980)
-                ============================================================ -->
+                <!-- COLUMN 3: BOOT-AI GUARDRAILS, HITL & AGENT -->
                 <g class="ai">
                     <rect class="box" height="752" rx="14" width="340" x="640" y="46"/>
                     <text class="gl" x="656" y="70">boot-ai (:8080) — Guardrails &amp; HITL</text>
@@ -1242,9 +1132,7 @@
                     </g>
                 </g>
 
-                <!-- ============================================================
-                     COLUMN 4: BOOT-MCP & BOOT-ANALYTICS (x: 1070..1360)
-                ============================================================ -->
+                <!-- COLUMN 4: BOOT-MCP & BOOT-ANALYTICS -->
                 <g class="ai">
                     <rect class="box" height="382" rx="14" width="290" x="1070" y="46"/>
                     <text class="gl" x="1086" y="70">boot-mcp (:8081) — Resource Server</text>
@@ -1296,9 +1184,7 @@
                     </g>
                 </g>
 
-                <!-- ============================================================
-                     COLUMN 5: KAFKA ARCHITECTURE, REDIS 7 & CLICKHOUSE (x: 1460..1950)
-                ============================================================ -->
+                <!-- COLUMN 5: KAFKA, REDIS 7 & CLICKHOUSE -->
                 <g class="kafka">
                     <rect class="box" height="292" rx="14" width="490" x="1460" y="46"/>
                     <text class="gl" x="1476" y="70">Apache Kafka Architecture (KRaft :9092 / :29092)</text>
@@ -1394,9 +1280,7 @@
                     </g>
                 </g>
 
-                <!-- ============================================================
-                     BOTTOM ROW: POSTGRESQL 17 ISOLATED DATABASES (y: 850..1130)
-                ============================================================ -->
+                <!-- BOTTOM ROW: POSTGRESQL 17 -->
                 <g class="db">
                     <rect class="box" height="280" rx="14" width="1310" x="640" y="850"/>
                     <text class="gl" x="656" y="876">PostgreSQL 17 (:5432) — Isolated Databases + Flyway Migrations
@@ -1437,11 +1321,7 @@
                     </g>
                 </g>
 
-                <!-- ============================================================
-                     ROUTED FLOWS IN DEDICATED CORRIDORS (Zero Overlap)
-                ============================================================ -->
-
-                <!-- Col 1 -> Col 2 -->
+                <!-- ROUTED FLOWS -->
                 <path class="flow edge" d="M218 120 H330" data-delays="0,4.5,9" data-flows="guardrail,mcp"
                       data-kind="edge" id="f1" marker-end="url(#a-edge)"/>
                 <text class="el" text-anchor="middle" x="274" y="110">UI + Chat</text>
@@ -1458,7 +1338,6 @@
                       id="f4" marker-end="url(#a-sec)"/>
                 <text class="el" text-anchor="middle" x="272" y="502">RSA PEMs</text>
 
-                <!-- Col 2 Nginx -> Boot-Authorization & Boot-AI & Boot-Analytics -->
                 <path class="flow sec" d="M435 226 V316" data-delays="1.4,7.0" data-flows="auth" data-kind="sec" id="f5"
                       marker-end="url(#a-sec)"/>
                 <text class="el" text-anchor="middle" x="488" y="264">/oauth2/**</text>
@@ -1471,13 +1350,11 @@
                       data-kind="sec" id="f7" marker-end="url(#a-sec)"/>
                 <text class="el" text-anchor="middle" x="600" y="712">/api/v1/admin</text>
 
-                <!-- Nginx -> boot-analytics (via bottom corridor y=824 below boot-ai) -->
                 <path class="flow ch" d="M540 184 H572 V824 H1030 V696 H1090" data-delays="2.6,8.4"
                       data-flows="kafka,auth" data-kind="ch" id="f8" marker-end="url(#a-ch)"/>
                 <text class="el" text-anchor="middle" x="810" y="816">/api/v1/analytics/** (JWT / Basic + QUERY + SSE)
                 </text>
 
-                <!-- Col 2 Auth -> Col 3 & Col 4 (OAuth2 Token & JWKS) -->
                 <path class="flow sec" d="M540 364 H612 V702 H660" data-delays="1.6,7.4" data-flows="auth,mcp"
                       data-kind="sec" id="f9" marker-end="url(#a-sec)"/>
                 <text class="el" text-anchor="middle" x="614" y="420">JWT (aud=mcp)</text>
@@ -1490,9 +1367,7 @@
                 <path class="flow sec" d="M540 520 H604 V806 H1048 V660 H1090" data-delays="3.2,9.0" data-flows="auth"
                       data-kind="sec" id="f11" marker-end="url(#a-sec)"/>
 
-                <!-- ============================================================
-                     INSIDE BOOT-AI: 4-PHASE GUARDRAILS & HITL PIPELINE
-                ============================================================ -->
+                <!-- Inside boot-ai: guardrails & HITL -->
                 <path class="flow guard" d="M810 166 V186" data-delays="1.2,5.8" data-flows="guardrail"
                       data-kind="guard" id="f12" marker-end="url(#a-guard)"/>
                 <path class="flow guard" d="M810 272 V292" data-delays="1.8,6.4" data-flows="guardrail"
@@ -1501,20 +1376,15 @@
                       id="f14" marker-end="url(#a-hitl)"/>
                 <text class="el" text-anchor="middle" x="712" y="400">Tool Call</text>
 
-                <!-- Tool Result returns back to LLM synthesis -->
                 <path class="flow guard" d="M860 408 V386" data-delays="4.8,9.4" data-flows="guardrail"
                       data-kind="guard" id="f15" marker-end="url(#a-guard)"/>
                 <text class="el" text-anchor="middle" x="916" y="400">Redacted Result</text>
 
-                <!-- LLM -> Phase 4 Output Guardrail (right side bypass inside boot-ai) -->
                 <path class="flow guard" d="M960 342 H972 V608 H960" data-delays="5.4,10.0" data-flows="guardrail"
                       data-kind="guard" id="f16" marker-end="url(#a-guard)"/>
-
-                <!-- Output Guardrail -> ChatController SSE back to Client (left side bypass inside boot-ai) -->
                 <path class="flow guard" d="M660 608 H648 V136 H660" data-delays="6.0,10.6" data-flows="guardrail"
                       data-kind="guard" id="f17" marker-end="url(#a-guard)"/>
 
-                <!-- HITL Approved -> OAuth2 Request Customizer -> boot-mcp -->
                 <path class="flow hitl" d="M960 510 H994 V720 H960" data-delays="3.0,7.6" data-flows="guardrail,mcp"
                       data-kind="hitl" id="f18" marker-end="url(#a-hitl)"/>
 
@@ -1522,13 +1392,10 @@
                       data-kind="ai" id="f19" marker-end="url(#a-ai)"/>
                 <text class="el" text-anchor="middle" x="1028" y="446">POST /mcp + Bearer JWT</text>
 
-                <!-- MCP AuthZ -> MCP Core -->
                 <path class="flow ai" d="M1215 196 V216" data-delays="3.9,8.5" data-flows="mcp" data-kind="ai" id="f20"
                       marker-end="url(#a-ai)"/>
 
-                <!-- ============================================================
-                     KAFKA ARCHITECTURE: TRACE ADVISOR -> PRODUCER -> BROKER -> CONSUMER -> CLICKHOUSE
-                ============================================================ -->
+                <!-- Kafka pipeline -->
                 <path class="flow kafka" d="M960 322 H1004 V32 H1551 V86" data-delays="6.4,11.0" data-flows="kafka"
                       data-kind="kafka" id="f21" marker-end="url(#a-kafka)"/>
                 <text class="el" text-anchor="middle" x="1270" y="25">TraceAdvisor &rarr; KafkaAnalyticsTraceSink (Async
@@ -1540,12 +1407,10 @@
                 <path class="flow kafka" d="M1792 139 H1808" data-delays="7.3,11.7" data-flows="kafka" data-kind="kafka"
                       id="f23" marker-end="url(#a-kafka)"/>
 
-                <!-- Kafka Consumer Group -> boot-analytics KafkaTraceConsumer (corridor x=1424) -->
                 <path class="flow kafka" d="M1870 192 V202 H1942 V348 H1424 V544 H1340" data-delays="7.8,11.9"
                       data-flows="kafka" data-kind="kafka" id="f24" marker-end="url(#a-kafka)"/>
                 <text class="el" text-anchor="middle" x="1420" y="442">@KafkaListener</text>
 
-                <!-- boot-analytics Ingest -> ClickHouse Turns & Spans -->
                 <path class="flow ch" d="M1340 568 H1398 V706 H1480" data-delays="8.3" data-flows="kafka,data"
                       data-kind="ch" id="f25" marker-end="url(#a-ch)"/>
                 <text class="el" text-anchor="middle" x="1410" y="696">Batch Insert</text>
@@ -1553,16 +1418,13 @@
                 <path class="flow ch" d="M1696 708 H1714" data-delays="8.7" data-flows="kafka,data" data-kind="ch"
                       id="f26" marker-end="url(#a-ch)"/>
 
-                <!-- boot-analytics Ingest -> Live SSE API & ClickHouse Query -->
                 <path class="flow ch" d="M1215 602 V622" data-delays="8.6" data-flows="kafka" data-kind="ch" id="f27"
                       marker-end="url(#a-ch)"/>
                 <path class="flow ch" d="M1480 736 H1340" data-delays="9.2" data-flows="kafka,data" data-kind="ch"
                       id="f28" marker-end="url(#a-ch)"/>
                 <text class="el" text-anchor="middle" x="1410" y="752">SQL / QUERY</text>
 
-                <!-- ============================================================
-                     REDIS 7 FLOWS (Lua Rate Limit, HITL Pub/Sub, MCP Cache)
-                ============================================================ -->
+                <!-- Redis 7 flows -->
                 <path class="flow redis" d="M960 116 H1052 V38 H1440 V450 H1480" data-delays="0.9,5.6"
                       data-flows="data,guardrail" data-kind="redis" id="f29" marker-end="url(#a-redis)"/>
                 <text class="el" text-anchor="middle" x="1240" y="438">boot:ai:ratelimit:* (Lua ZSET)</text>
@@ -1575,9 +1437,7 @@
                       data-kind="redis" id="f31" marker-end="url(#a-redis)"/>
                 <text class="el" text-anchor="middle" x="1408" y="346">MCP RL &amp; Cache</text>
 
-                <!-- ============================================================
-                     POSTGRESQL 17 ISOLATED DATABASES
-                ============================================================ -->
+                <!-- PostgreSQL flows -->
                 <path class="flow db" d="M435 554 V870 H664" data-delays="1.6" data-flows="data,auth" data-kind="db"
                       id="f32" marker-end="url(#a-db)"/>
                 <text class="el" text-anchor="middle" x="550" y="886">JDBC (boot_authorization)</text>
@@ -1593,76 +1453,40 @@
                 <g id="dots"></g>
             </svg>
         </div>
-
-        <div class="canvas-hint">
-            Drag to pan &bull; Scroll wheel to zoom &bull; Click any module or step card to inspect
-        </div>
-
+        
         <div aria-label="Canvas zoom controls" class="zoom-hud">
-            <button id="zoom-out" title="Zoom out (-)" type="button">-</button>
+            <button id="zoom-out" title="Zoom out" type="button">-</button>
             <span class="zoom-pct" id="zoom-pct">100%</span>
-            <button id="zoom-in" title="Zoom in (+)" type="button">+</button>
+            <button id="zoom-in" title="Zoom in" type="button">+</button>
             <button id="zoom-fit" title="Fit diagram to viewport" type="button">Fit</button>
             <button id="zoom-reset" title="Reset to 100%" type="button">1:1</button>
         </div>
     </div>
 
-    <!-- Bottom 3-Column Inspector, Real-Time Event Stream & Local Service Health Matrix -->
-    <section aria-label="Architecture inspector and live telemetry" class="bottom-deck">
-        <article aria-live="polite" class="panel">
-            <h2>
-                <span id="insp-title">Phase 1: Input Guardrail</span>
-                <span class="badge" id="insp-port">:8080</span>
-            </h2>
-            <dl class="kv">
-                <dt>Role</dt>
-                <dd id="insp-role"></dd>
-                <dt>Security / Key</dt>
-                <dd id="insp-key"></dd>
-                <dt>Transport</dt>
-                <dd id="insp-transport"></dd>
-                <dt>Health / Probe</dt>
-                <dd id="insp-health"></dd>
-            </dl>
-            <div>
-                <div style="font-size:0.74rem;color:var(--muted);margin-bottom:6px;font-weight:600">
-                    Classes / Endpoints / Redis Keys / Tables
-                </div>
-                <div class="pill-list" id="insp-tags"></div>
-            </div>
-        </article>
-
-        <article class="panel">
-            <h2>
-                <span>Live End-to-End Trace &amp; Guardrail Feed</span>
+    <!-- Live End-to-End Trace & Guardrail Feed (minimize / maximize) -->
+    <section aria-label="Live end-to-end trace and guardrail feed" class="panel" id="feed-panel">
+        <div class="panel-head">
+            <h2>Live End-to-End Trace &amp; Guardrail Feed</h2>
+            <div class="panel-tools">
                 <span class="badge">Simulated Real-Time</span>
-            </h2>
-            <div class="feed" id="event-feed"></div>
-        </article>
-
-        <article class="panel">
-            <h2>
-                <span>Service Port &amp; Local Probe Matrix</span>
-                <span class="badge">7 Local Targets</span>
-            </h2>
-            <div class="health-scroll">
-                <table class="health-table">
-                    <thead>
-                    <tr>
-                        <th>Service</th>
-                        <th>Port</th>
-                        <th>Status</th>
-                    </tr>
-                    </thead>
-                    <tbody id="health-rows"></tbody>
-                </table>
+                <button aria-controls="feed-body" aria-expanded="true" class="collapse-btn" data-collapse="feed-panel"
+                        type="button">
+                    <span aria-hidden="true" class="chev">&#9660;</span><span class="collapse-label">Minimize</span>
+                </button>
             </div>
-        </article>
+        </div>
+        <div class="collapsible" id="feed-body">
+            <div class="collapsible-inner">
+                <div aria-live="off" class="feed" id="event-feed"></div>
+            </div>
+        </div>
     </section>
 </div>
 
 <script>
     (function () {
+        "use strict";
+
         var NS = "http://www.w3.org/2000/svg";
         var svg = document.getElementById("flow");
         var layer = document.getElementById("dots");
@@ -1674,273 +1498,31 @@
         var DIAGRAM_W = 1980;
         var DIAGRAM_H = 1180;
 
-        var NODES = {
-            "boot-ui": {
-                title: "boot-ui (React + Vite)",
-                port: ":5173 / :80",
-                role: "Public Chat UI, live SSE stream consumer, HITL approval modal, and Admin/Analytics views.",
-                key: "Public chat has no login; Operator/Analytics views use OAuth2 token or Basic auth.",
-                transport: "HTTPS JSON + Server-Sent Events",
-                health: "http://localhost:5173/",
-                tags: ["Chat UI", "HITL Approval Modal", "Admin Console", "Analytics Live Stream"]
-            },
-            "public-client": {
-                title: "Public Web / REST / SSE User",
-                port: "External",
-                role: "Sends prompts to boot-ai without user credentials; protected by sliding-window rate limiter, 4-phase guardrails, and server-issued UUID sessions.",
-                key: "None (Opaque server-issued conversationId)",
-                transport: "POST /api/v1/chat & /api/v1/chat/stream",
-                health: "N/A",
-                tags: ["POST /api/v1/chat/session", "POST /api/v1/chat/stream", "POST /approvals/{toolCallId}"]
-            },
-            "admin-client": {
-                title: "Operator / Analytics Admin Client",
-                port: "Admin",
-                role: "Acquires client_credentials JWT from boot-authorization (boot-ai-admin or analytics-admin) or uses HTTP Basic for analytics.",
-                key: "Client Secret / RS256 Bearer JWT",
-                transport: "HTTPS REST + HTTP QUERY + SSE",
-                health: "N/A",
-                tags: ["/api/v1/admin/**", "QUERY /api/v1/analytics/logs", "GET /api/v1/analytics/stream"]
-            },
-            "key-pilot": {
-                title: "key-pilot & RSA-2048 PEM Keys",
-                port: "Tooling",
-                role: "Generates and validates RSA-2048 PEM keypairs (key/private_key.pem, key/public_key.pem) mounted read-only into boot-authorization.",
-                key: "key/private_key.pem + key/public_key.pem",
-                transport: "Local / Docker :ro volume (/app/keys)",
-                health: "key-pilot validate",
-                tags: ["PemPathKeySource", "InlinePemKeySource", "EphemeralKeySource", "compose-pilot"]
-            },
-            "nginx-proxy": {
-                title: "nginx-proxy Gateway",
-                port: ":80",
-                role: "Single edge reverse proxy. Overwrites untrusted forwarding headers with socket peer IP, disables proxy_buffering for SSE, and sets security headers.",
-                key: "Terminates edge traffic; forwards Authorization headers",
-                transport: "HTTP/1.1 Reverse Proxy + Unbuffered SSE",
-                health: "http://localhost/health/boot-ai",
-                tags: ["/oauth2/", "/.well-known/", "/api/v1/chat/stream", "/api/v1/admin/", "/api/v1/analytics/"]
-            },
-            "boot-authorization": {
-                title: "boot-authorization (OAuth 2.1 Server)",
-                port: ":9000",
-                role: "Issues strictly audience- & role-scoped RS256 JWTs for boot-ai (aud=boot-mcp), boot-ai-admin, and analytics-admin (aud=boot-analytics).",
-                key: "SOLE holder of private_key.pem (RS256)",
-                transport: "Spring Authorization Server (JDBC-backed)",
-                health: "http://localhost:9000/actuator/health",
-                tags: ["AudienceScopeBoundaryValidator", "McpTokenCustomizer", "ConfigurableKeyProvider", "TokenIssuedEvent"]
-            },
-            "jwks-endpoint": {
-                title: "JWKS & OIDC Discovery",
-                port: ":9000",
-                role: "Publishes RSA public key set at /oauth2/jwks so resource servers (boot-ai, boot-mcp, boot-analytics) verify signatures independently.",
-                key: "Public Key Only (JWKSet)",
-                transport: "HTTPS JSON",
-                health: "http://localhost:9000/.well-known/openid-configuration",
-                tags: ["GET /oauth2/jwks", "GET /.well-known/openid-configuration", "JWKSourceBuilder"]
-            },
-            "chat-ingress": {
-                title: "ChatController & RateLimiter",
-                port: ":8080",
-                role: "Exposes public /api/v1/chat endpoints, enforces per-IP sliding-window rate limits in Redis, and issues opaque UUID conversationIds.",
-                key: "Public surface (rate-limited; no HTTP Basic)",
-                transport: "Spring WebMvc + Reactor SSE + Virtual Threads",
-                health: "http://localhost:8080/actuator/health",
-                tags: ["ChatController", "ChatRateLimiter", "ChatSessionManager", "boot:ai:ratelimit:*"]
-            },
-            "guardrail-input": {
-                title: "Phase 1: Input Guardrail",
-                port: ":8080",
-                role: "Outermost StrictGuardrailAdvisor(INPUT) runs BEFORE session memory, tool search, or LLM calls. Enforces max length (2000), blocked words, regex injection patterns (250ms timeout), and topic scope.",
-                key: "Fail-closed (throws GuardrailViolationException)",
-                transport: "In-process Spring AI CallAdvisor / StreamAdvisor",
-                health: "GuardrailServiceImpl",
-                tags: ["StrictGuardrailAdvisor(INPUT)", "TextNormalizer", "RegexPatternGuardrailValidator", "TopicScopeGuardrailValidator"]
-            },
-            "agent-llm": {
-                title: "ChatClient, Memory & TraceAdvisor",
-                port: ":8080",
-                role: "Invokes OpenAI-compatible LLM (temperature 0.2) with PostgreSQL-backed SessionAdvisors (compaction at 20 turns), ToolSearchAdvisor (regex), and TraceAspect span capture.",
-                key: "CHAT_KEY (never exposed to client or MCP)",
-                transport: "Spring AI ChatClient + JDBC SessionRepository",
-                health: "http://localhost:8080/actuator/health",
-                tags: ["AgentConfiguration", "PostgresSessionRepository", "LlmTraceAdvisorImpl", "TraceEventDispatcher"]
-            },
-            "hitl-engine": {
-                title: "Phase 2/3 Guardrails & HITL Gate",
-                port: ":8080",
-                role: "HumanApprovalToolCallingManager wraps every tool call: (1) Phase 2 ToolCallGuardrail blocks unallowed tools & SSRF/SQLi/path-traversal args; (2) RISK_BASED policy auto-approves read-only tools or pauses for human approval via WebApprovalPrompter (PG + Redis Pub/Sub); (3) Phase 3 redacts JWT/PEM/API keys in tool results.",
-                key: "Fail-closed 60s timeout; persistent PG state",
-                transport: "ToolCallingManager + Redis Pub/Sub + JDBC",
-                health: "GET /api/v1/admin/hitl/pending",
-                tags: ["HumanApprovalToolCallingManager", "ToolCallGuardrailInterceptor", "DefaultToolApprovalPolicy", "WebApprovalPrompter"]
-            },
-            "guardrail-output": {
-                title: "Phase 4: Output Guardrail",
-                port: ":8080",
-                role: "Innermost StrictGuardrailAdvisor(OUTPUT) validates model responses before persistence or delivery. Buffers streaming chunks (collectList) so partial secret/Bearer/PEM leaks cannot escape.",
-                key: "Blocks Bearer, Basic, JWT eyJ..., PEM, nvapi-/sk- keys",
-                transport: "Spring AI CallAdvisor / Buffered StreamAdvisor",
-                health: "GuardrailServiceImpl",
-                tags: ["StrictGuardrailAdvisor(OUTPUT)", "ValidationPhase.OUTPUT", "GuardrailBlockedEvent"]
-            },
-            "ai-oauth-admin": {
-                title: "OAuth2 Client & Admin Resource Server",
-                port: ":8080",
-                role: "OAuth2TokenService acquires & caches boot-ai client_credentials token with per-registration ReentrantLock. McpOAuth2RequestCustomizer injects Bearer JWT on /mcp calls. Also secures /api/v1/admin/** (aud=boot-ai-admin).",
-                key: "client_id=boot-ai (outbound), aud=boot-ai-admin (inbound)",
-                transport: "RestClient + Streamable HTTP + JWT Resource Server",
-                health: "GET /api/v1/admin/auth/status",
-                tags: ["OAuth2TokenService", "McpOAuth2RequestCustomizer", "McpAdminController", "ClientSecurityConfiguration"]
-            },
-            "boot-mcp-auth": {
-                title: "boot-mcp JWT & Multi-Layer AuthZ",
-                port: ":8081",
-                role: "Validates exp/nbf, iss, aud=boot-mcp, and azp/client_id in [boot-ai]. Enforces ROLE_AGENT_CLIENT, @PreAuthorize(SCOPE_mcp:*), and ConnectorAuthorizer (ELEVATED requires SCOPE_mcp:tools:write).",
-                key: "JWKS from boot-authorization (or public_key.pem in local)",
-                transport: "Stateless OAuth2 Resource Server",
-                health: "http://localhost:8081/actuator/health",
-                tags: ["McpServerSecurityConfiguration", "McpSecurityVerifier", "ConnectorAuthorizer", "JwtCallerContextResolver"]
-            },
-            "boot-mcp-core": {
-                title: "boot-mcp Streamable HTTP Server",
-                port: ":8081",
-                role: "Hosts @McpTool, @McpResource, and @McpPrompt connectors behind DefaultResilientConnectorRunner with Redis SlidingWindowRateLimiter and type-allowlisted TtlCache.",
-                key: "CallerContext resolved from verified JWT",
-                transport: "Spring AI MCP Streamable HTTP (/mcp) + Virtual Threads",
-                health: "http://localhost:8081/actuator/health",
-                tags: ["ConnectorDispatchTool", "SystemDiagnosticTool", "ConnectorResource", "AgentPrompt", "DefaultResilientConnectorRunner"]
-            },
-            "boot-analytics-ingest": {
-                title: "KafkaTraceConsumer (boot-analytics)",
-                port: ":8082",
-                role: "Consumes JSON traces from boot.agent.conversation.traces (group boot-analytics-group), runs Jakarta Bean Validation, batch-inserts turns & spans into ClickHouse, and emits TraceIngestedEvent.",
-                key: "Kafka consumer (auto-offset-reset: earliest)",
-                transport: "Spring Kafka + ClickHouse JDBC",
-                health: "http://localhost:8082/actuator/health",
-                tags: ["KafkaTraceConsumer", "ConversationTraceMessage", "ClickHouseTraceRepository", "TraceIngestedEvent"]
-            },
-            "boot-analytics-api": {
-                title: "Analytics Query API & Live SSE",
-                port: ":8082",
-                role: "Dual auth: OAuth2 JWT (aud=boot-analytics, ROLE_ADMIN, SCOPE_analytics:read) OR HTTP Basic (PG users). Extends StrictHttpFirewall to allow HTTP QUERY for log searches, plus live SSE stream.",
-                key: "AnalyticsAccessPolicy + StrictHttpFirewall",
-                transport: "HTTP GET / QUERY / SSE (/api/v1/analytics/stream)",
-                health: "http://localhost:8082/actuator/health",
-                tags: ["AnalyticsQueryController", "AnalyticsLiveStreamBroker", "HttpQuery (@HttpQuery)", "AnalyticsAccessPolicy"]
-            },
-            "kafka-producer": {
-                title: "KafkaAnalyticsTraceSink",
-                port: "Producer",
-                role: "TraceSink strategy (@Order(10)) triggered by TraceEventDispatcher after every chat turn (including guardrail blocks & HITL aborts). Serializes Trace JSON and sends keyed by conversationId.",
-                key: "StringSerializer (key=conversationId, value=Trace JSON)",
-                transport: "KafkaTemplate async send",
-                health: "boot.agent.logging.kafka-enabled=true",
-                tags: ["KafkaAnalyticsTraceSink", "TraceEventDispatcher", "JsonFileTraceSink (parallel sink)"]
-            },
-            "kafka-broker": {
-                title: "Apache Kafka KRaft Topic",
-                port: ":9092 / :29092",
-                role: "Single-node KRaft broker hosting boot.agent.conversation.traces. Partitioning by conversationId guarantees strict per-conversation turn ordering.",
-                key: "PLAINTEXT://kafka:9092, HOST://localhost:29092",
-                transport: "Kafka Binary Protocol (KRaft)",
-                health: "kafka-broker-api-versions.sh",
-                tags: ["boot.agent.conversation.traces", "CLUSTER_ID", "CONTROLLER :9093"]
-            },
-            "kafka-consumer-group": {
-                title: "boot-analytics-group",
-                port: "Consumer",
-                role: "Consumer group reading boot.agent.conversation.traces with auto-offset-reset=earliest so analytics catches up cleanly after restarts.",
-                key: "group-id: boot-analytics-group",
-                transport: "Spring Kafka @KafkaListener",
-                health: "Kafka Consumer Metrics",
-                tags: ["boot-analytics-group", "StringDeserializer", "auto-offset-reset: earliest"]
-            },
-            "kafka-pipeline-notes": {
-                title: "Kafka Event-Driven Observability Pipeline",
-                port: "Architecture",
-                role: "Decouples live chat latency in boot-ai from analytical storage in ClickHouse. Every turn emits structured token counts, guardrail phase/rule, HITL decisions, and nested trace spans.",
-                key: "Async fire-and-log + validation + ReplacingMergeTree idempotency",
-                transport: "boot-ai -> Kafka -> boot-analytics -> ClickHouse -> SSE",
-                health: "End-to-End Trace Pipeline",
-                tags: ["Zero Chat Blocking", "Partition Key = conversationId", "TraceIngestedEvent -> SSE"]
-            },
-            "redis-ratelimit": {
-                title: "Redis 7 Sliding-Window Rate Limiters",
-                port: ":6379",
-                role: "Distributed atomic Lua script (ZREMRANGEBYSCORE + ZCARD + ZADD + PEXPIRE) protecting both boot-ai public chat (30 req/60s) and boot-mcp connectors (60 req/60s).",
-                key: "REDIS_PASSWORD + AOF persistence",
-                transport: "RESP + DefaultRedisScript<Long>",
-                health: "redis-cli ping -> PONG",
-                tags: ["boot:ai:ratelimit:*", "boot:mcp:ratelimit:*", "ChatRateLimiter", "SlidingWindowRateLimiter"]
-            },
-            "redis-state": {
-                title: "Redis 7 HITL Pub/Sub & MCP Cache",
-                port: ":6379",
-                role: "Pub/Sub channel boot:ai:hitl:decisions wakes waiting CompletableFutures across boot-ai pods when an operator/user approves a tool call. Also caches HITL mode (5m) and MCP connector results (60s).",
-                key: "Type-allowlisted JSON (com.boot.mcp.*, java.lang.*, java.util.*)",
-                transport: "RESP Pub/Sub + opsForValue()",
-                health: "redis-cli ping -> PONG",
-                tags: ["boot:ai:hitl:decisions", "boot:ai:hitl:mode", "boot:mcp:cache:*", "HitlRedisConfiguration"]
-            },
-            "clickhouse-turns": {
-                title: "ClickHouse: agent_conversation_turns",
-                port: ":8123 / :9000",
-                role: "OLAP table storing per-turn telemetry: prompt/completion/cache-read tokens, blocked_by_guardrail, blocked_phase, blocked_rule, hitl_mode, hitl_approved/denied/aborted, and tools_called[].",
-                key: "ReplacingMergeTree() partitioned by toYYYYMM(timestamp)",
-                transport: "ClickHouse HTTP JDBC (jdbc:ch://clickhouse:8123/boot_analytics)",
-                health: "http://localhost:8123/ping",
-                tags: ["agent_conversation_turns", "ReplacingMergeTree", "ORDER BY (conversation_id, timestamp, trace_id)"]
-            },
-            "clickhouse-spans": {
-                title: "ClickHouse: agent_trace_spans",
-                port: ":8123 / :9000",
-                role: "OLAP table storing fine-grained span trees (parent_span_id, span_type, duration_ms, attributes_json) for LLM calls, MCP tool invocations, and guardrail checks.",
-                key: "ReplacingMergeTree() partitioned by toYYYYMM(start_time)",
-                transport: "ClickHouse HTTP JDBC",
-                health: "http://localhost:8123/ping",
-                tags: ["agent_trace_spans", "parent_span_id", "attributes_json", "ORDER BY (conversation_id, trace_id, start_time, span_id)"]
-            },
-            "pg-auth": {
-                title: "PostgreSQL: boot_authorization",
-                port: ":5432",
-                role: "Persists Spring Authorization Server registered clients, issued authorizations, consents, and custom resource-server/client boundary policies via Flyway V1-V3.",
-                key: "POSTGRES_USER / POSTGRES_PASSWORD",
-                transport: "JDBC + Flyway",
-                health: "pg_isready",
-                tags: ["oauth2_registered_client", "oauth2_authorization", "boot_oauth2_resource_server", "boot_oauth2_client_policy"]
-            },
-            "pg-ai": {
-                title: "PostgreSQL: boot_ai",
-                port: ":5432",
-                role: "Zero-in-memory durable state for boot-ai: Spring AI session events, chat session TTLs, turn sequences, HITL global policy, per-conversation allowlists, pending approvals, and OAuth2 authorized clients.",
-                key: "POSTGRES_USER / POSTGRES_PASSWORD",
-                transport: "JDBC + Flyway (V1..V3)",
-                health: "pg_isready",
-                tags: ["agent_sessions", "agent_session_events", "hitl_approval_requests", "hitl_policy_state", "oauth2_authorized_client"]
-            },
-            "pg-analytics": {
-                title: "PostgreSQL: boot_analytics",
-                port: ":5432",
-                role: "Stores Spring Security JdbcUserDetailsManager admin accounts (users & authorities with ROLE_ADMIN) for dual-mode HTTP Basic authentication.",
-                key: "POSTGRES_USER / POSTGRES_PASSWORD",
-                transport: "JDBC + Flyway (V1..V2)",
-                health: "pg_isready",
-                tags: ["users", "authorities", "ROLE_ADMIN"]
-            }
-        };
+        // ============================================================
+        // Collapsible panels (minimize / maximize)
+        // ============================================================
+        var collapseHooks = {};
 
-        var HEALTH_TARGETS = [
-            {name: "nginx-proxy (gateway)", port: 80, path: "/health/boot-ai"},
-            {name: "boot-ai", port: 8080, path: "/actuator/health"},
-            {name: "boot-mcp", port: 8081, path: "/actuator/health"},
-            {name: "boot-analytics", port: 8082, path: "/actuator/health"},
-            {name: "boot-authorization", port: 9000, path: "/actuator/health"},
-            {name: "boot-ui (Vite)", port: 5173, path: "/"},
-            {name: "clickhouse", port: 8123, path: "/ping"}
-        ];
+        function setCollapsed(panelId, collapsed) {
+            var panel = document.getElementById(panelId);
+            if (!panel) return;
+            var btn = panel.querySelector(".collapse-btn");
+            panel.classList.toggle("collapsed", collapsed);
+            btn.setAttribute("aria-expanded", collapsed ? "false" : "true");
+            btn.querySelector(".collapse-label").textContent = collapsed ? "Maximize" : "Minimize";
+            if (collapseHooks[panelId]) collapseHooks[panelId](collapsed);
+        }
+
+        document.querySelectorAll(".collapse-btn").forEach(function (btn) {
+            btn.addEventListener("click", function () {
+                var id = btn.getAttribute("data-collapse");
+                var panel = document.getElementById(id);
+                setCollapsed(id, !panel.classList.contains("collapsed"));
+            });
+        });
 
         // ============================================================
-        // Native SVG ViewBox Pan & Zoom
+        // Native SVG viewBox pan & zoom
         // ============================================================
         var view = {x: 0, y: 0, scale: 1, min: 0.35, max: 2.6};
         var drag = {active: false, moved: false, startX: 0, startY: 0, origX: 0, origY: 0};
@@ -1948,11 +1530,10 @@
         function applyTransform() {
             var rect = svg.getBoundingClientRect();
             if (!rect.width || !rect.height) return;
-            var vbW = rect.width / view.scale;
-            var vbH = rect.height / view.scale;
             svg.setAttribute(
                 "viewBox",
-                view.x.toFixed(2) + " " + view.y.toFixed(2) + " " + vbW.toFixed(2) + " " + vbH.toFixed(2)
+                view.x.toFixed(2) + " " + view.y.toFixed(2) + " " +
+                (rect.width / view.scale).toFixed(2) + " " + (rect.height / view.scale).toFixed(2)
             );
             zoomPct.textContent = Math.round(view.scale * 100) + "%";
         }
@@ -1975,17 +1556,15 @@
             var cy = clientY !== undefined ? clientY - rect.top : rect.height / 2;
             var ux = view.x + cx / view.scale;
             var uy = view.y + cy / view.scale;
-            var nextScale = Math.max(view.min, Math.min(view.max, view.scale * factor));
-            view.scale = nextScale;
-            view.x = ux - cx / nextScale;
-            view.y = uy - cy / nextScale;
+            view.scale = Math.max(view.min, Math.min(view.max, view.scale * factor));
+            view.x = ux - cx / view.scale;
+            view.y = uy - cy / view.scale;
             applyTransform();
         }
 
         shell.addEventListener("wheel", function (e) {
             e.preventDefault();
-            var factor = e.deltaY < 0 ? 1.12 : 1 / 1.12;
-            zoomAt(factor, e.clientX, e.clientY);
+            zoomAt(e.deltaY < 0 ? 1.12 : 1 / 1.12, e.clientX, e.clientY);
         }, {passive: false});
 
         shell.addEventListener("pointerdown", function (e) {
@@ -2030,11 +1609,15 @@
             applyTransform();
         });
 
-        window.addEventListener("resize", fitToViewport);
+        var resizeTimer;
+        window.addEventListener("resize", function () {
+            clearTimeout(resizeTimer);
+            resizeTimer = setTimeout(fitToViewport, 80);
+        });
         fitToViewport();
 
         // ============================================================
-        // Smooth SVG Particle Animation
+        // Animated flow particles
         // ============================================================
         function add(parent, tag, attrs) {
             var el = document.createElementNS(NS, tag);
@@ -2049,10 +1632,7 @@
             var fIn = Math.min(a + 0.015, b);
             var fOut = Math.max(b - 0.015, a);
             var c = add(layer, "circle", {
-                r: 4.1,
-                cx: 0,
-                cy: 0,
-                opacity: 0,
+                r: 4.1, cx: 0, cy: 0, opacity: 0,
                 class: "dot " + kind,
                 "data-flows": path.getAttribute("data-flows") || "all"
             });
@@ -2077,15 +1657,13 @@
         document.querySelectorAll("path.flow").forEach(function (p) {
             var travel = Math.max(0.45, p.getTotalLength() / SPEED);
             var kind = p.getAttribute("data-kind");
-            p.getAttribute("data-delays")
-                .split(",")
-                .forEach(function (s) {
-                    createDot(p, kind, parseFloat(s), travel);
-                });
+            p.getAttribute("data-delays").split(",").forEach(function (s) {
+                createDot(p, kind, parseFloat(s), travel);
+            });
         });
 
         // ============================================================
-        // Flow Filter Pills & Pipeline Stepper Sync
+        // Flow filters, node highlight & lifecycle step sync
         // ============================================================
         function applyFlowFilter(flow) {
             document.querySelectorAll(".filter-btn").forEach(function (btn) {
@@ -2093,13 +1671,11 @@
             });
             document.querySelectorAll("path.flow").forEach(function (p) {
                 var flows = (p.getAttribute("data-flows") || "").split(",");
-                var match = flow === "all" || flows.indexOf(flow) !== -1;
-                p.classList.toggle("dimmed", !match);
+                p.classList.toggle("dimmed", !(flow === "all" || flows.indexOf(flow) !== -1));
             });
             layer.querySelectorAll("circle.dot").forEach(function (c) {
                 var flows = (c.getAttribute("data-flows") || "").split(",");
-                var match = flow === "all" || flows.indexOf(flow) !== -1;
-                c.style.display = match ? "" : "none";
+                c.style.display = (flow === "all" || flows.indexOf(flow) !== -1) ? "" : "none";
             });
         }
 
@@ -2109,29 +1685,9 @@
             });
         });
 
-        // ============================================================
-        // Node Inspector
-        // ============================================================
         function selectNode(id) {
-            var data = NODES[id];
-            if (!data) return;
             document.querySelectorAll(".node-group").forEach(function (g) {
                 g.classList.toggle("selected", g.getAttribute("data-node") === id);
-            });
-            document.getElementById("insp-title").textContent = data.title;
-            document.getElementById("insp-port").textContent = data.port;
-            document.getElementById("insp-role").textContent = data.role;
-            document.getElementById("insp-key").textContent = data.key;
-            document.getElementById("insp-transport").textContent = data.transport;
-            document.getElementById("insp-health").textContent = data.health;
-
-            var tagsEl = document.getElementById("insp-tags");
-            tagsEl.innerHTML = "";
-            data.tags.forEach(function (t) {
-                var span = document.createElement("span");
-                span.className = "pill";
-                span.textContent = t;
-                tagsEl.appendChild(span);
             });
         }
 
@@ -2142,23 +1698,30 @@
             });
         });
 
+        function activateStep(card) {
+            document.querySelectorAll(".step-card").forEach(function (c) {
+                c.classList.toggle("active", c === card);
+            });
+            var flow = card.getAttribute("data-jump-flow");
+            var node = card.getAttribute("data-jump-node");
+            if (flow) applyFlowFilter(flow);
+            if (node) selectNode(node);
+        }
+
         document.querySelectorAll(".step-card").forEach(function (card) {
             card.addEventListener("click", function () {
-                document.querySelectorAll(".step-card").forEach(function (c) {
-                    c.classList.remove("active");
-                });
-                card.classList.add("active");
-                var targetNode = card.getAttribute("data-jump-node");
-                var targetFlow = card.getAttribute("data-jump-flow");
-                if (targetFlow) applyFlowFilter(targetFlow);
-                if (targetNode) selectNode(targetNode);
+                activateStep(card);
+            });
+            card.addEventListener("keydown", function (e) {
+                if (e.key === "Enter" || e.key === " ") {
+                    e.preventDefault();
+                    activateStep(card);
+                }
             });
         });
 
-        selectNode("guardrail-input");
-
         // ============================================================
-        // Live End-to-End Trace & Guardrail Event Stream
+        // Live End-to-End Trace & Guardrail Feed
         // ============================================================
         var EVENTS = [
             {cls: "edge", msg: "NGINX :80 -> POST /api/v1/chat/stream (X-Real-IP overwritten; proxy_buffering=off)"},
@@ -2193,88 +1756,55 @@
             },
             {cls: "ch", msg: "BOOT-ANALYTICS: KafkaTraceConsumer -> ClickHouse agent_conversation_turns + spans -> SSE"}
         ];
+        var FEED_MAX = 8;
+        var TICK_MS = 2200;
         var feedEl = document.getElementById("event-feed");
         var evIdx = 0;
+        var ticker = null;
+        var paused = false;
+        var feedCollapsed = false;
 
         function pushEvent() {
-            var item = EVENTS[evIdx % EVENTS.length];
-            evIdx++;
-            var ts = new Date().toTimeString().slice(0, 8);
+            var item = EVENTS[evIdx++ % EVENTS.length];
             var div = document.createElement("div");
             div.className = "feed-item " + item.cls;
-            div.textContent = "[" + ts + "] " + item.msg;
+            div.textContent = "[" + new Date().toTimeString().slice(0, 8) + "] " + item.msg;
             feedEl.prepend(div);
-            while (feedEl.children.length > 7) {
-                feedEl.removeChild(feedEl.lastChild);
+            while (feedEl.children.length > FEED_MAX) feedEl.removeChild(feedEl.lastChild);
+        }
+
+        // Feed only ticks when it is visible, expanded, and not paused.
+        function syncTicker() {
+            var shouldRun = !paused && !feedCollapsed && !document.hidden;
+            if (shouldRun && !ticker) {
+                ticker = setInterval(pushEvent, TICK_MS);
+            } else if (!shouldRun && ticker) {
+                clearInterval(ticker);
+                ticker = null;
             }
         }
 
+        collapseHooks["feed-panel"] = function (collapsed) {
+            feedCollapsed = collapsed;
+            syncTicker();
+        };
+        document.addEventListener("visibilitychange", syncTicker);
+
         pushEvent();
         pushEvent();
         pushEvent();
-        var ticker = setInterval(pushEvent, 2200);
+        syncTicker();
 
         // ============================================================
-        // Local Health Probe Matrix
+        // Pause / theme
         // ============================================================
-        var healthBody = document.getElementById("health-rows");
-
-        function renderHealthRows(statuses) {
-            healthBody.innerHTML = "";
-            HEALTH_TARGETS.forEach(function (t) {
-                var st = statuses[t.name] || "not probed";
-                var tr = document.createElement("tr");
-                var dotClass = st === "UP" ? "up" : (st.indexOf("DOWN") !== -1 || st.indexOf("HTTP") !== -1) ? "down" : "";
-                tr.innerHTML =
-                    "<td>" + t.name + "</td>" +
-                    "<td><code>:" + t.port + "</code></td>" +
-                    '<td><span class="status-dot ' + dotClass + '"></span>' + st + "</td>";
-                healthBody.appendChild(tr);
-            });
-        }
-
-        renderHealthRows({});
-
-        document.getElementById("probe-btn").addEventListener("click", function () {
-            var statuses = {};
-            HEALTH_TARGETS.forEach(function (t) {
-                statuses[t.name] = "probing...";
-            });
-            renderHealthRows(statuses);
-
-            HEALTH_TARGETS.forEach(function (t) {
-                var ctrl = new AbortController();
-                var timer = setTimeout(function () {
-                    ctrl.abort();
-                }, 1800);
-                fetch("http://localhost:" + t.port + t.path, {signal: ctrl.signal})
-                    .then(function (r) {
-                        statuses[t.name] = r.ok ? "UP" : "HTTP " + r.status;
-                    })
-                    .catch(function () {
-                        statuses[t.name] = "DOWN / CORS";
-                    })
-                    .finally(function () {
-                        clearTimeout(timer);
-                        renderHealthRows(statuses);
-                    });
-            });
-        });
-
         var toggleBtn = document.getElementById("toggle");
-        var paused = false;
 
         function setPaused(v) {
             paused = v;
             document.body.classList.toggle("paused", v);
-            if (v) {
-                svg.pauseAnimations();
-                clearInterval(ticker);
-            } else {
-                svg.unpauseAnimations();
-                clearInterval(ticker);
-                ticker = setInterval(pushEvent, 2200);
-            }
+            if (v) svg.pauseAnimations(); else svg.unpauseAnimations();
+            syncTicker();
             toggleBtn.textContent = v ? "Play Flow" : "Pause Flow";
             toggleBtn.setAttribute("aria-pressed", v ? "true" : "false");
         }

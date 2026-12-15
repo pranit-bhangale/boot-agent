@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>boot-ai · Public Secure Chat</title>
+  <title>boot-ai Public Web Chat</title>
   <style>
     :root {
       color-scheme: dark;
@@ -78,10 +78,7 @@
     .msg.user { align-self: flex-end; background: #0369a1; }
     .msg.assistant { align-self: flex-start; background: #0f172a; border: 1px solid var(--border); }
     .msg.blocked { border-color: var(--danger); color: var(--danger); }
-    form {
-      display: flex;
-      gap: 10px;
-    }
+    form { display: flex; gap: 10px; }
     input[type="text"] {
       flex: 1;
       padding: 12px 14px;
@@ -105,6 +102,34 @@
       color: var(--text);
     }
     button:disabled { opacity: 0.5; cursor: not-allowed; }
+    /* HITL Approval Modal */
+    #approvalModal {
+      position: fixed;
+      inset: 0;
+      background: rgba(0,0,0,0.6);
+      backdrop-filter: blur(4px);
+      z-index: 100;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 1rem;
+    }
+    #approvalModal .hidden { display: none; }
+    #approvalModal.visible { display: flex; }
+    .modal-content {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 2rem;
+      max-width: 480px;
+      width: 100%;
+      color: var(--text);
+      position: relative;
+    }
+    .modal-content h3 { margin: 0 0 1rem; font-size: 1.2rem; }
+    .modal-content .details { color: var(--muted); font-size: 0.85rem; margin-bottom: 1.5rem; }
+    .modal-actions { display: flex; gap: 0.5rem; margin-top: 1rem; }
+    .modal-actions button { flex: 1; }
   </style>
 </head>
 <body>
@@ -126,6 +151,20 @@
       <input id="promptInput" type="text" maxlength="2000" placeholder="Ask about system diagnostics or available MCP connectors…" required />
       <button id="sendBtn" type="submit">Send</button>
     </form>
+
+    <!-- HITL Approval Modal -->
+    <div id="approvalModal" class="fixed inset-0 bg-black/60 backdrop-bl-sm z-50 hidden items-center justify-center p-4">
+      <div class="bg-surface border border-border rounded-xl p-6 max-w-sm w-full shadow-xl">
+        <h3 class="text-xl font-bold mb-4">Human Approval Required</h3>
+        <div id="approvalDetails" class="mb-4 text-sm muted"></div>
+        <div class="flex gap-3">
+          <button id="approvalAllowOnce" class="flex-1 py-2 px-4 rounded bg-green-600 text-white">Allow Once</button>
+          <button id="allowSession" class="flex-1 py-2 px-4 rounded bg-blue-600 text-white">Allow Session</button>
+          <button id="approvalDeny" class="flex-1 py-2 px-4 rounded bg-red-600 text-white">Deny</button>
+          <button id="approvalAbort" class="flex-1 py-2 px-4 rounded bg-gray-600 text-white">Abort Turn</button>
+        </div>
+      </div>
+    </div>
   </main>
 
   <script>
@@ -145,6 +184,44 @@
       messagesEl.appendChild(div);
       messagesEl.scrollTop = messagesEl.scrollHeight;
       return div;
+    }
+
+    function showApprovalModal(request) {
+      const details = `
+Tool: ${request.toolName}
+Risk Tier: ${request.riskTier}
+Arguments: ${request.argumentsJson?.slice(0, 200)}${request.argumentsJson?.length > 200 ? '…' : ''}
+Expires at: ${request.expiresAt?.toString() ?? 'N/A'}
+      `.trim();
+      document.getElementById('approvalDetails').textContent = details;
+      const modal = document.getElementById('approvalModal');
+      modal.classList.remove('hidden');
+      modal.classList.add('visible');
+      window.pendingApprovalRequest = request;
+    }
+
+    function hideApprovalModal() {
+      const modal = document.getElementById('approvalModal');
+      modal.classList.add('hidden');
+      modal.classList.remove('visible');
+      delete window.pendingApprovalRequest;
+    }
+
+    async function submitApproval(action) {
+      const req = window.pendingApprovalRequest;
+      if (!req) return;
+      const url = `/api/v1/chat/session/${encodeURIComponent(req.conversationId)}/approvals/${req.toolCallId}`;
+      const body = JSON.stringify({ action, reason: `${action} by human operator` });
+      const res = await fetch(url, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body
+      });
+      if (!res.ok) {
+        alert('Failed to submit approval');
+      } else {
+        hideApprovalModal();
+      }
     }
 
     async function initSession() {
@@ -206,7 +283,34 @@
       await initSession();
     });
 
-    initSession();
+    // HITL SSE approval handling
+    function connectApprovalSSE() {
+      if (!conversationId) return;
+      const evtSource = new EventSource(`/api/v1/chat/stream?conversationId=${conversationId}`);
+      evtSource.onmessage = (event) => {
+        const data = JSON.parse(event.data);
+        if (data.event === 'approval_required') {
+          showApprovalModal(data);
+        }
+      };
+      evtSource.onerror = (err) => {
+        console.error('SSE error', err);
+        evtSource.close();
+      };
+    }
+
+    initSession().then(connectApprovalSSE);
+
+    // Button handlers for approval modal
+    document.getElementById('approvalAllowOnce').onclick = () => submitApproval('ALLOW_ONCE');
+    document.getElementById('allowSession').onclick    = () => submitApproval('ALLOW_SESSION');
+    document.getElementById('approvalDeny').onclick   = () => submitApproval('DENY');
+    document.getElementById('approvalAbort').onclick  = () => submitApproval('ABORT');
+
+    // Close modal on overlay click
+    document.getElementById('approvalModal').onclick = (e) => {
+      if (e.target.id === 'approvalModal') hideApprovalModal();
+    };
   </script>
 </body>
 </html>

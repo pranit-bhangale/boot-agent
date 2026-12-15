@@ -18,7 +18,7 @@ boot:
     clickhouse:
       jdbc-url: ${CLICKHOUSE_JDBC_URL:jdbc:ch://localhost:8123/boot_analytics}
       username: ${CLICKHOUSE_USER:analytics}
-      password: ${CLICKHOUSE_PASSWORD:pass}
+      password: ${CLICKHOUSE_PASSWORD:change_me_clickhouse_password}
       auto-init-schema: ${CLICKHOUSE_AUTO_INIT_SCHEMA:true}
       max-pool-size: 10
       min-idle: 2
