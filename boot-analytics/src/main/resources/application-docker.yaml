@@ -5,8 +5,8 @@ spring:
       password: ${ANALYTICS_ADMIN_PASSWORD:change_me_analytics_admin_password}
   datasource:
     url: ${POSTGRES_URL:jdbc:postgresql://postgres:5432/boot_analytics}
-    username: ${POSTGRES_USER:boot_agent}
-    password: ${POSTGRES_PASSWORD:change_me_postgres_password}
+    username: ${POSTGRES_USER:postgres}
+    password: ${POSTGRES_PASSWORD:postgres}
     hikari:
       maximum-pool-size: 20
       minimum-idle: 4

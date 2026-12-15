@@ -21,7 +21,6 @@ record AnalyticsSecurityProperties(
         @NotBlank @DefaultValue("boot-analytics") String expectedAudience,
         @NotBlank @DefaultValue("http://localhost:9000") String issuerUri,
         @DefaultValue("http://localhost:9000/oauth2/jwks") String jwkSetUri,
-        String publicKeyPath,
         @NotEmpty @DefaultValue("analytics-admin") List<@NotBlank String> allowedClientIds,
         @NotNull @DefaultValue("5s") Duration jwksConnectTimeout,
         @NotNull @DefaultValue("5s") Duration jwksReadTimeout,
@@ -34,11 +33,7 @@ record AnalyticsSecurityProperties(
     private static boolean hasText(String v) {
         return v != null && !v.isBlank();
     }
-
-    boolean hasPublicKeyPath() {
-        return hasText(publicKeyPath);
-    }
-
+    
     boolean hasJwkSetUri() {
         return hasText(jwkSetUri);
     }

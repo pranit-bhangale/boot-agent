@@ -6,8 +6,6 @@ import org.springframework.core.env.Profiles;
 import org.springframework.stereotype.Component;
 
 import java.net.URI;
-import java.nio.file.Files;
-import java.nio.file.Path;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
@@ -26,16 +24,9 @@ class McpSecurityVerifier {
     @PostConstruct
     void verify() {
         List<String> errors = new ArrayList<>();
-        if (p.hasJwkSetUri() == p.hasPublicKeyPath())
-            errors.add("configure exactly one of jwk-set-uri or public-key-path");
+        if (!p.hasJwkSetUri()) errors.add("jwk-set-uri must be configured");
         checkUrl("issuer-uri", p.issuerUri(), errors);
         if (p.hasJwkSetUri()) checkUrl("jwk-set-uri", p.jwkSetUri(), errors);
-        if (p.hasPublicKeyPath()) {
-            if (!relaxed)
-                errors.add("public-key-path is only allowed in local/test (a pinned key breaks rotation); use jwk-set-uri");
-            else if (!Files.isReadable(Path.of(p.publicKeyPath())))
-                errors.add("public-key-path points to a missing or unreadable file");
-        }
         if (p.clockSkew().isNegative() || p.clockSkew().compareTo(Duration.ofMinutes(2)) > 0)
             errors.add("clock-skew must be between 0 and 2 minutes");
         if (p.allowedClientIds().stream().distinct().count() != p.allowedClientIds().size())

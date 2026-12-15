@@ -1,13 +1,7 @@
 package com.boot.analytics.storage.internal;
 
-import com.boot.analytics.shared.api.AnalyticsProperties;
-import com.boot.analytics.shared.api.ConversationLogEntry;
-import com.boot.analytics.shared.api.ConversationTraceMessage;
+import com.boot.analytics.shared.api.*;
 import com.boot.analytics.shared.api.ConversationTraceMessage.TraceSpanItem;
-import com.boot.analytics.shared.api.LogsQueryRequest;
-import com.boot.analytics.shared.api.LogsQueryResponse;
-import com.boot.analytics.shared.api.SpanLogsQueryRequest;
-import com.boot.analytics.shared.api.SpanLogsQueryResponse;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Mockito;
@@ -27,11 +21,20 @@ import java.util.Map;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
-import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.verify;
-import static org.mockito.Mockito.when;
+import static org.mockito.Mockito.*;
 
 class ClickHouseTraceRepositoryTests {
+
+    private static AnalyticsProperties defaultProps() {
+        return new AnalyticsProperties(
+                new AnalyticsProperties.KafkaSpec("boot.agent.conversation.traces", false),
+                AnalyticsProperties.ClickHouseSpec.forTest("boot_analytics", false)
+        );
+    }
+
+    private static String argThatContains(String fragment) {
+        return Mockito.argThat((String sql) -> sql != null && sql.contains(fragment));
+    }
 
     @Test
     @SuppressWarnings("unchecked")
@@ -197,16 +200,5 @@ class ClickHouseTraceRepositoryTests {
         verify(ps).setString(2, "span-1");
         verify(ps).setString(5, "CHAT_TURN");
         verify(ps).setLong(10, 120L);
-    }
-
-    private static AnalyticsProperties defaultProps() {
-        return new AnalyticsProperties(
-                new AnalyticsProperties.KafkaSpec("boot.agent.conversation.traces", false),
-                new AnalyticsProperties.ClickHouseSpec("boot_analytics", false)
-        );
-    }
-
-    private static String argThatContains(String fragment) {
-        return Mockito.argThat((String sql) -> sql != null && sql.contains(fragment));
     }
 }

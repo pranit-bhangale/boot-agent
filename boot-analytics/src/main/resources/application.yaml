@@ -58,7 +58,6 @@ boot:
       initialization-fail-timeout-ms: -1
     security:
       expected-audience: ${ANALYTICS_EXPECTED_AUDIENCE:boot-analytics}
-      public-key-path: ${OAUTH2_PUBLIC_KEY_PATH:}
       allowed-client-ids: ${ANALYTICS_ALLOWED_CLIENT_IDS:analytics-admin}
 
 logging:

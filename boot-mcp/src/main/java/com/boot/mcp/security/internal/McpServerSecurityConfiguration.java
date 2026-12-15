@@ -15,28 +15,15 @@ import org.springframework.security.config.annotation.web.configurers.AbstractHt
 import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.core.GrantedAuthority;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
-import org.springframework.security.oauth2.core.DelegatingOAuth2TokenValidator;
-import org.springframework.security.oauth2.core.OAuth2Error;
-import org.springframework.security.oauth2.core.OAuth2ErrorCodes;
-import org.springframework.security.oauth2.core.OAuth2TokenValidator;
-import org.springframework.security.oauth2.core.OAuth2TokenValidatorResult;
-import org.springframework.security.oauth2.jwt.Jwt;
-import org.springframework.security.oauth2.jwt.JwtAudienceValidator;
-import org.springframework.security.oauth2.jwt.JwtDecoder;
-import org.springframework.security.oauth2.jwt.JwtIssuerValidator;
-import org.springframework.security.oauth2.jwt.JwtTimestampValidator;
-import org.springframework.security.oauth2.jwt.NimbusJwtDecoder;
+import org.springframework.security.oauth2.core.*;
+import org.springframework.security.oauth2.jwt.*;
 import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationConverter;
 import org.springframework.security.oauth2.server.resource.authentication.JwtGrantedAuthoritiesConverter;
 import org.springframework.security.web.SecurityFilterChain;
 
 import java.net.MalformedURLException;
 import java.net.URI;
-import java.util.Collection;
-import java.util.LinkedHashSet;
-import java.util.List;
-import java.util.Locale;
-import java.util.Set;
+import java.util.*;
 
 /**
  * Stateless OAuth2 Resource Server security for {@code boot-mcp}.
@@ -54,8 +41,42 @@ class McpServerSecurityConfiguration {
             "/actuator/info",
     };
 
+    private static NimbusJwtDecoder buildDecoder(McpSecurityProperties properties) {
+        try {
+            DefaultResourceRetriever resourceRetriever = new DefaultResourceRetriever(
+                    Math.toIntExact(properties.jwksConnectTimeout().toMillis()),
+                    Math.toIntExact(properties.jwksReadTimeout().toMillis())
+            );
+            JWKSource<SecurityContext> jwkSource = JWKSourceBuilder
+                    .create(URI.create(properties.jwkSetUri()).toURL(), resourceRetriever)
+                    .build();
+            return NimbusJwtDecoder.withJwkSource(jwkSource).build();
+        } catch (MalformedURLException ex) {
+            throw new IllegalStateException("""
+                    Invalid boot.mcp.security.jwk-set-uri: %s\
+                    """.formatted(properties.jwkSetUri()), ex);
+        }
+    }
+
+    static OAuth2TokenValidator<Jwt> allowedClientValidator(Collection<String> allowedClientIds) {
+        Set<String> allowed = Set.copyOf(allowedClientIds);
+        return jwt -> {
+            String azp = jwt.getClaimAsString("azp");
+            String clientId = jwt.getClaimAsString("client_id");
+            String effective = (azp != null && !azp.isBlank()) ? azp : clientId;
+            if (effective != null && allowed.contains(effective)) {
+                return OAuth2TokenValidatorResult.success();
+            }
+            return OAuth2TokenValidatorResult.failure(new OAuth2Error(
+                    OAuth2ErrorCodes.INVALID_TOKEN,
+                    "JWT client_id/azp is not in boot.mcp.security.allowed-client-ids",
+                    null
+            ));
+        };
+    }
+
     @Bean
-    SecurityFilterChain mcpSecurityFilterChain(HttpSecurity http) throws Exception {
+    SecurityFilterChain mcpSecurityFilterChain(HttpSecurity http) {
         return http
                 .csrf(AbstractHttpConfigurer::disable)
                 .sessionManagement(sm -> sm.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
@@ -96,43 +117,6 @@ class McpServerSecurityConfiguration {
         return decoder;
     }
 
-    private static NimbusJwtDecoder buildDecoder(McpSecurityProperties properties) {
-        if (properties.hasPublicKeyPath()) {
-            return NimbusJwtDecoder.withPublicKey(KeyLoader.loadPublicKey(properties.publicKeyPath())).build();
-        }
-        try {
-            DefaultResourceRetriever resourceRetriever = new DefaultResourceRetriever(
-                    Math.toIntExact(properties.jwksConnectTimeout().toMillis()),
-                    Math.toIntExact(properties.jwksReadTimeout().toMillis())
-            );
-            JWKSource<SecurityContext> jwkSource = JWKSourceBuilder
-                    .create(URI.create(properties.jwkSetUri()).toURL(), resourceRetriever)
-                    .build();
-            return NimbusJwtDecoder.withJwkSource(jwkSource).build();
-        } catch (MalformedURLException ex) {
-            throw new IllegalStateException("""
-                    Invalid boot.mcp.security.jwk-set-uri: %s\
-                    """.formatted(properties.jwkSetUri()), ex);
-        }
-    }
-
-    static OAuth2TokenValidator<Jwt> allowedClientValidator(Collection<String> allowedClientIds) {
-        Set<String> allowed = Set.copyOf(allowedClientIds);
-        return jwt -> {
-            String azp = jwt.getClaimAsString("azp");
-            String clientId = jwt.getClaimAsString("client_id");
-            String effective = (azp != null && !azp.isBlank()) ? azp : clientId;
-            if (effective != null && allowed.contains(effective)) {
-                return OAuth2TokenValidatorResult.success();
-            }
-            return OAuth2TokenValidatorResult.failure(new OAuth2Error(
-                    OAuth2ErrorCodes.INVALID_TOKEN,
-                    "JWT client_id/azp is not in boot.mcp.security.allowed-client-ids",
-                    null
-            ));
-        };
-    }
-
     @Bean
     JwtAuthenticationConverter jwtAuthenticationConverter() {
         JwtGrantedAuthoritiesConverter scopesConverter = new JwtGrantedAuthoritiesConverter();
@@ -142,9 +126,7 @@ class McpServerSecurityConfiguration {
         JwtAuthenticationConverter converter = new JwtAuthenticationConverter();
         converter.setJwtGrantedAuthoritiesConverter(jwt -> {
             Collection<GrantedAuthority> scopeAuthorities = scopesConverter.convert(jwt);
-            Set<GrantedAuthority> authorities = scopeAuthorities != null
-                    ? new LinkedHashSet<>(scopeAuthorities)
-                    : new LinkedHashSet<>();
+            Set<GrantedAuthority> authorities = new LinkedHashSet<>(scopeAuthorities);
             Object rolesClaim = jwt.getClaims().get("roles");
             if (rolesClaim instanceof Collection<?> roles) {
                 for (Object role : roles) {

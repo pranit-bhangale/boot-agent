@@ -1,6 +1,7 @@
 package com.boot.analytics.shared.api;
 
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.AssertTrue;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
 import lombok.Builder;
@@ -15,25 +16,9 @@ import org.springframework.validation.annotation.Validated;
 @Validated
 @ConfigurationProperties(prefix = "boot.analytics")
 public record AnalyticsProperties(
-        @Valid KafkaSpec kafka,
-        @Valid ClickHouseSpec clickhouse
+        @Valid @DefaultValue KafkaSpec kafka,
+        @Valid @DefaultValue ClickHouseSpec clickhouse
 ) {
-    public AnalyticsProperties {
-        if (kafka == null) kafka = KafkaSpec.builder().topic("boot.agent.conversation.traces").enabled(true).build();
-        if (clickhouse == null) {
-            clickhouse = ClickHouseSpec.builder()
-                    .jdbcUrl("jdbc:ch://localhost:8123/boot_analytics")
-                    .username("analytics")
-                    .password("pass")
-                    .database("boot_analytics")
-                    .autoInitSchema(true)
-                    .maxPoolSize(10)
-                    .minIdle(2)
-                    .connectionTimeoutMs(5000L)
-                    .initializationFailTimeoutMs(-1L)
-                    .build();
-        }
-    }
 
     @Builder
     public record KafkaSpec(
@@ -54,18 +39,14 @@ public record AnalyticsProperties(
             @Min(100) @DefaultValue("5000") long connectionTimeoutMs,
             @DefaultValue("-1") long initializationFailTimeoutMs
     ) {
-        public ClickHouseSpec(String database, boolean autoInitSchema) {
-            this(
-                    "jdbc:ch://localhost:8123/" + database,
-                    "analytics",
-                    "",
-                    database,
-                    autoInitSchema,
-                    10,
-                    2,
-                    5000L,
-                    -1L
-            );
+        public static ClickHouseSpec forTest(String database, boolean autoInitSchema) {
+            return new ClickHouseSpec("jdbc:ch://localhost:8123/" + database,
+                    "analytics", "", database, autoInitSchema, 10, 2, 5000L, -1L);
+        }
+
+        @AssertTrue(message = "min-idle must be <= max-pool-size")
+        boolean isPoolSizeConsistent() {
+            return minIdle <= maxPoolSize;
         }
     }
 }

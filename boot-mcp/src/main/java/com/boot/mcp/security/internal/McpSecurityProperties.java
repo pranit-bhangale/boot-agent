@@ -21,7 +21,6 @@ public record McpSecurityProperties(
         @NotBlank @DefaultValue("boot-mcp") String expectedAudience,
         @NotBlank @DefaultValue("http://localhost:9000") String issuerUri,
         String jwkSetUri,
-        String publicKeyPath,
         @NotEmpty List<@NotBlank String> allowedClientIds,
         @NotNull @DefaultValue("5s") Duration jwksConnectTimeout,
         @NotNull @DefaultValue("5s") Duration jwksReadTimeout,
@@ -34,11 +33,7 @@ public record McpSecurityProperties(
     private static boolean hasText(String v) {
         return v != null && !v.isBlank();
     }
-
-    public boolean hasPublicKeyPath() {
-        return hasText(publicKeyPath);
-    }
-
+    
     public boolean hasJwkSetUri() {
         return hasText(jwkSetUri);
     }

@@ -67,7 +67,6 @@ boot:
       state-store: ${MCP_STATE_STORE:redis}
     security:
       expected-audience: ${MCP_EXPECTED_AUDIENCE:boot-mcp}
-      public-key-path: ${OAUTH2_PUBLIC_KEY_PATH:}
       allowed-client-ids: ${MCP_ALLOWED_CLIENT_IDS:boot-ai}
 
 logging:

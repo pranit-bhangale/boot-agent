@@ -45,7 +45,7 @@ class ClickHouseDataSourceConfiguration {
         return new JdbcTemplate(dataSource);
     }
 
-    @Bean(name = "clickHouseDataSource", destroyMethod = "close")
+    @Bean(name = "clickHouseDataSource")
     DataSource clickHouseDataSource(AnalyticsProperties properties) {
         ClickHouseSpec ch = properties.clickhouse();
         HikariConfig config = new HikariConfig();

@@ -24,17 +24,8 @@ import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.security.core.userdetails.UserDetailsService;
 import org.springframework.security.crypto.factory.PasswordEncoderFactories;
 import org.springframework.security.crypto.password.PasswordEncoder;
-import org.springframework.security.oauth2.core.DelegatingOAuth2TokenValidator;
-import org.springframework.security.oauth2.core.OAuth2Error;
-import org.springframework.security.oauth2.core.OAuth2ErrorCodes;
-import org.springframework.security.oauth2.core.OAuth2TokenValidator;
-import org.springframework.security.oauth2.core.OAuth2TokenValidatorResult;
-import org.springframework.security.oauth2.jwt.Jwt;
-import org.springframework.security.oauth2.jwt.JwtAudienceValidator;
-import org.springframework.security.oauth2.jwt.JwtDecoder;
-import org.springframework.security.oauth2.jwt.JwtIssuerValidator;
-import org.springframework.security.oauth2.jwt.JwtTimestampValidator;
-import org.springframework.security.oauth2.jwt.NimbusJwtDecoder;
+import org.springframework.security.oauth2.core.*;
+import org.springframework.security.oauth2.jwt.*;
 import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationConverter;
 import org.springframework.security.oauth2.server.resource.authentication.JwtGrantedAuthoritiesConverter;
 import org.springframework.security.provisioning.JdbcUserDetailsManager;
@@ -45,13 +36,7 @@ import org.springframework.security.web.firewall.StrictHttpFirewall;
 import javax.sql.DataSource;
 import java.net.MalformedURLException;
 import java.net.URI;
-import java.util.Arrays;
-import java.util.Collection;
-import java.util.LinkedHashSet;
-import java.util.List;
-import java.util.Locale;
-import java.util.Objects;
-import java.util.Set;
+import java.util.*;
 
 /**
  * Stateless OAuth2 Resource Server + HTTP Basic admin security for {@code boot-analytics}.
@@ -71,6 +56,38 @@ class AnalyticsSecurityConfiguration {
             "/actuator/health/**",
             "/actuator/info",
     };
+
+    static OAuth2TokenValidator<Jwt> allowedClientValidator(Collection<String> allowedClientIds) {
+        Set<String> allowed = Set.copyOf(allowedClientIds);
+        return jwt -> {
+            String azp = jwt.getClaimAsString("azp");
+            String clientId = jwt.getClaimAsString("client_id");
+            String effective = (azp != null && !azp.isBlank()) ? azp : clientId;
+            if (effective != null && allowed.contains(effective)) return OAuth2TokenValidatorResult.success();
+            return OAuth2TokenValidatorResult.failure(new OAuth2Error(
+                    OAuth2ErrorCodes.INVALID_TOKEN,
+                    "JWT client_id/azp is not in boot.analytics.security.allowed-client-ids",
+                    null
+            ));
+        };
+    }
+
+    private static NimbusJwtDecoder buildDecoder(AnalyticsSecurityProperties properties) {
+        try {
+            DefaultResourceRetriever resourceRetriever = new DefaultResourceRetriever(
+                    Math.toIntExact(properties.jwksConnectTimeout().toMillis()),
+                    Math.toIntExact(properties.jwksReadTimeout().toMillis())
+            );
+            JWKSource<SecurityContext> jwkSource = JWKSourceBuilder
+                    .create(URI.create(properties.jwkSetUri()).toURL(), resourceRetriever)
+                    .build();
+            return NimbusJwtDecoder.withJwkSource(jwkSource).build();
+        } catch (MalformedURLException ex) {
+            throw new IllegalStateException("""
+                    Invalid boot.analytics.security.jwk-set-uri: %s\
+                    """.formatted(properties.jwkSetUri()), ex);
+        }
+    }
 
     @Bean
     SecurityFilterChain analyticsSecurityFilterChain(HttpSecurity http) {
@@ -186,21 +203,6 @@ class AnalyticsSecurityConfiguration {
         return allowedClientValidator(properties.allowedClientIds());
     }
 
-    static OAuth2TokenValidator<Jwt> allowedClientValidator(Collection<String> allowedClientIds) {
-        Set<String> allowed = Set.copyOf(allowedClientIds);
-        return jwt -> {
-            String azp = jwt.getClaimAsString("azp");
-            String clientId = jwt.getClaimAsString("client_id");
-            String effective = (azp != null && !azp.isBlank()) ? azp : clientId;
-            if (effective != null && allowed.contains(effective)) return OAuth2TokenValidatorResult.success();
-            return OAuth2TokenValidatorResult.failure(new OAuth2Error(
-                    OAuth2ErrorCodes.INVALID_TOKEN,
-                    "JWT client_id/azp is not in boot.analytics.security.allowed-client-ids",
-                    null
-            ));
-        };
-    }
-
     @Bean
     @ConditionalOnMissingBean
     JwtDecoder analyticsJwtDecoder(
@@ -209,25 +211,5 @@ class AnalyticsSecurityConfiguration {
         NimbusJwtDecoder decoder = buildDecoder(properties);
         decoder.setJwtValidator(new DelegatingOAuth2TokenValidator<>(validators));
         return decoder;
-    }
-
-    private static NimbusJwtDecoder buildDecoder(AnalyticsSecurityProperties properties) {
-        if (properties.hasPublicKeyPath()) {
-            return NimbusJwtDecoder.withPublicKey(KeyLoader.loadPublicKey(properties.publicKeyPath())).build();
-        }
-        try {
-            DefaultResourceRetriever resourceRetriever = new DefaultResourceRetriever(
-                    Math.toIntExact(properties.jwksConnectTimeout().toMillis()),
-                    Math.toIntExact(properties.jwksReadTimeout().toMillis())
-            );
-            JWKSource<SecurityContext> jwkSource = JWKSourceBuilder
-                    .create(URI.create(properties.jwkSetUri()).toURL(), resourceRetriever)
-                    .build();
-            return NimbusJwtDecoder.withJwkSource(jwkSource).build();
-        } catch (MalformedURLException ex) {
-            throw new IllegalStateException("""
-                    Invalid boot.analytics.security.jwk-set-uri: %s\
-                    """.formatted(properties.jwkSetUri()), ex);
-        }
     }
 }
