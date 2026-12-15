@@ -1,0 +1,13 @@
+.gradle/
+build/
+logs/
+key/
+keys/
+certs/
+*.pem
+*.crt
+*.key
+.idea/
+.git/
+*.log
+*.log.*

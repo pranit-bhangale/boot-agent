@@ -1,0 +1,23 @@
+spring:
+  data:
+    redis:
+      host: ${REDIS_HOST}
+      password: ${REDIS_PASSWORD}
+
+boot:
+  mcp:
+    connectors:
+      rate-limit-max-requests: 120
+    security:
+      issuer-uri: ${OAUTH2_ISSUER_URI}
+      jwk-set-uri: ${OAUTH2_JWK_SET_URI}
+
+management:
+  otlp:
+    metrics:
+      export:
+        enabled: ${OTEL_EXPORTER_ENABLED:true}
+  tracing:
+    export:
+      otlp:
+        enabled: ${OTEL_EXPORTER_ENABLED:true}

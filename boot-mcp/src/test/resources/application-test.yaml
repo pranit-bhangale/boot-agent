@@ -1,0 +1,14 @@
+boot:
+  mcp:
+    connectors:
+      state-store: memory
+    security:
+      expected-audience: boot-mcp
+      issuer-uri: http://localhost:9000
+      jwk-set-uri: http://localhost:9000/oauth2/jwks
+      allowed-client-ids: boot-ai
+
+management:
+  health:
+    redis:
+      enabled: false

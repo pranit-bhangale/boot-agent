@@ -1,0 +1,33 @@
+spring:
+  security:
+    user:
+      name: ${ANALYTICS_ADMIN_USER:analytics-admin}
+      password: ${ANALYTICS_ADMIN_PASSWORD:analytics-admin-local-secret}
+  datasource:
+    url: ${POSTGRES_URL:jdbc:postgresql://localhost:5432/boot_analytics}
+    username: ${POSTGRES_USER:postgres}
+    password: ${POSTGRES_PASSWORD:postgres}
+    hikari:
+      maximum-pool-size: 10
+      minimum-idle: 2
+  kafka:
+    bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:localhost:29092}
+
+boot:
+  analytics:
+    clickhouse:
+      jdbc-url: ${CLICKHOUSE_JDBC_URL:jdbc:ch://localhost:8123/boot_analytics}
+      username: ${CLICKHOUSE_USER:analytics}
+      password: ${CLICKHOUSE_PASSWORD:pass}
+      auto-init-schema: ${CLICKHOUSE_AUTO_INIT_SCHEMA:true}
+      max-pool-size: 10
+      min-idle: 2
+    security:
+      issuer-uri: ${OAUTH2_ISSUER_URI:http://localhost:9000}
+      jwk-set-uri: ${OAUTH2_JWK_SET_URI:http://localhost:9000/oauth2/jwks}
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,modulith,metrics

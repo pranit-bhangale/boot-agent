@@ -1,0 +1,39 @@
+spring:
+  security:
+    user:
+      name: ${ANALYTICS_ADMIN_USER}
+      password: ${ANALYTICS_ADMIN_PASSWORD}
+  datasource:
+    url: ${POSTGRES_URL}
+    username: ${POSTGRES_USER:postgres}
+    password: ${POSTGRES_PASSWORD:postgres}
+    hikari:
+      maximum-pool-size: 20
+      minimum-idle: 4
+  flyway:
+    validate-on-migrate: true
+  kafka:
+    bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS}
+
+boot:
+  analytics:
+    clickhouse:
+      jdbc-url: ${CLICKHOUSE_JDBC_URL}
+      username: ${CLICKHOUSE_USER}
+      password: ${CLICKHOUSE_PASSWORD}
+      auto-init-schema: ${CLICKHOUSE_AUTO_INIT_SCHEMA:false}
+      max-pool-size: 20
+      min-idle: 4
+    security:
+      issuer-uri: ${OAUTH2_ISSUER_URI}
+      jwk-set-uri: ${OAUTH2_JWK_SET_URI}
+
+management:
+  otlp:
+    metrics:
+      export:
+        enabled: ${OTEL_EXPORTER_ENABLED:true}
+  tracing:
+    export:
+      otlp:
+        enabled: ${OTEL_EXPORTER_ENABLED:true}

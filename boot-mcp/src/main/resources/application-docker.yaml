@@ -1,0 +1,13 @@
+spring:
+  data:
+    redis:
+      host: ${REDIS_HOST:redis}
+      password: ${REDIS_PASSWORD:change_me_redis_password}
+
+boot:
+  mcp:
+    connectors:
+      rate-limit-max-requests: 120
+    security:
+      issuer-uri: ${OAUTH2_ISSUER_URI:http://boot-authorization:9000}
+      jwk-set-uri: ${OAUTH2_JWK_SET_URI:http://boot-authorization:9000/oauth2/jwks}

@@ -1,0 +1,87 @@
+---
+project_name: "boot-agent"
+project_root: ".."
+delay_between_services: 10
+
+# Global baseline environment injected into every service process
+global_env:
+  SPRING_PROFILES_ACTIVE: "local"
+  LOG_LEVEL: "INFO"
+  LOG_LEVEL_ROOT: "INFO"
+  OTEL_EXPORTER_ENABLED: "false"
+  OAUTH2_ISSUER_URI: "http://localhost:9000"
+  OAUTH2_JWK_SET_URI: "http://localhost:9000/oauth2/jwks"
+  KAFKA_BOOTSTRAP_SERVERS: "localhost:29092"
+
+local_services:
+  # 1. OAuth 2.1 / OIDC Authorization Server
+  - name: boot-authorization
+    display_name: "OAuth 2.1 Authorization Server"
+    directory: "boot-authorization"
+    exec_start: "gradlew.bat bootRun"
+    port: 9000
+    health_url: "http://127.0.0.1:9000/actuator/health"
+    startup_timeout: 300
+    env:
+      SERVER_PORT: "9000"
+      AUTH_ISSUER_URI: "http://localhost:9000"
+
+  # 2. Modular MCP Server (OAuth2-secured Tool/Resource/Prompt Server)
+  - name: boot-mcp
+    display_name: "Modular MCP Server"
+    directory: "boot-mcp"
+    exec_start: "gradlew.bat bootRun"
+    port: 8081
+    health_url: "http://127.0.0.1:8081/actuator/health"
+    startup_timeout: 300
+    env:
+      SERVER_PORT: "8081"
+
+  # 3. Conversation Analytics Service (Kafka -> ClickHouse)
+  - name: boot-analytics
+    display_name: "Conversation Analytics Service"
+    directory: "boot-analytics"
+    exec_start: "gradlew.bat bootRun"
+    port: 8082
+    health_url: "http://127.0.0.1:8082/actuator/health"
+    startup_timeout: 300
+    env:
+      SERVER_PORT: "8082"
+
+  # 4. Boot AI Agent (Public Chat UI/API + MCP OAuth2 Client)
+  - name: boot-ai
+    display_name: "Boot AI Agent Service"
+    directory: "boot-ai"
+    exec_start: "gradlew.bat bootRun"
+    port: 8080
+    health_url: "http://127.0.0.1:8080/actuator/health"
+    startup_timeout: 300
+    env:
+      SERVER_PORT: "8080"
+      MCP_SERVER_URL: "http://localhost:8081"
+      OAUTH2_TOKEN_URI: "http://localhost:9000/oauth2/token"
+
+  # 5. Boot UI (React + shadcn/ui Control Plane)
+  - name: boot-ui
+    display_name: "Boot UI Web Console"
+    directory: "boot-ui"
+    exec_start: "npm run dev -- --host 127.0.0.1 --port 5173"
+    port: 5173
+    health_url: "http://127.0.0.1:5173/"
+    startup_timeout: 120
+    is_final_check: true
+    env:
+      VITE_AUTH_URL: "http://localhost:9000"
+      VITE_AI_URL: "http://localhost:8080"
+      VITE_MCP_URL: "http://localhost:8081"
+      VITE_ANALYTICS_URL: "http://localhost:8082"
+
+endpoints:
+  - "Boot UI Console (Vite Dev):  http://localhost:5173"
+  - "Boot AI Web Chat & API:      http://localhost:8080"
+  - "Boot Authorization (OAuth2): http://localhost:9000/.well-known/openid-configuration"
+  - "Boot MCP Server Endpoint:    http://localhost:8081/mcp"
+  - "Boot Authorization Health:   http://localhost:9000/actuator/health"
+  - "Boot MCP Health:             http://localhost:8081/actuator/health"
+  - "Boot Analytics Health:       http://localhost:8082/actuator/health"
+  - "Boot AI Health:              http://localhost:8080/actuator/health"

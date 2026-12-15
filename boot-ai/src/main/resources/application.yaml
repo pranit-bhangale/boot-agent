@@ -1,0 +1,229 @@
+server:
+  port: ${SERVER_PORT:8080}
+  shutdown: graceful
+  max-http-request-header-size: 8KB
+  compression:
+    enabled: true
+    min-response-size: 1KB
+  request:
+    header:
+      forwarded:
+        strategy: framework
+
+spring:
+  application:
+    name: boot-ai
+  profiles:
+    active: ${SPRING_PROFILES_ACTIVE:local}
+  lifecycle:
+    timeout-per-shutdown-phase: 5m
+  threads:
+    virtual:
+      enabled: true
+  main:
+    banner-mode: console
+  jackson:
+    default-property-inclusion: non_null
+  http:
+    clients:
+      connect-timeout: 10s
+      read-timeout: 120s
+  datasource:
+    driver-class-name: org.postgresql.Driver
+    hikari:
+      connection-timeout: 5000
+  flyway:
+    enabled: true
+    locations: classpath:db/migration
+  data:
+    redis:
+      port: ${REDIS_PORT:6379}
+      timeout: 2s
+  kafka:
+    producer:
+      key-serializer: org.apache.kafka.common.serialization.StringSerializer
+      value-serializer: org.apache.kafka.common.serialization.StringSerializer
+  ai:
+    chat:
+      client:
+        enabled: true
+        tool-search-advisor:
+          enabled: true
+          tool-index-type: regex
+    openai:
+      chat:
+        temperature: 0.2
+        max-completion-tokens: 2048
+    mcp:
+      client:
+        enabled: ${MCP_CLIENT_ENABLED:true}
+        name: boot-ai
+        version: 1.0.0
+        type: SYNC
+        initialized: ${MCP_INITIALIZE_ON_STARTUP:true}
+        request-timeout: ${MCP_REQUEST_TIMEOUT:120s}
+        toolcallback:
+          enabled: true
+        streamable-http:
+          connections:
+            boot-mcp:
+              endpoint: /mcp
+  web:
+    error:
+      include-message: never
+      include-stacktrace: never
+      include-binding-errors: never
+
+boot:
+  auth-check:
+    enabled: true
+  agent:
+    logging:
+      enabled: true
+      storage-dir: ${TRACE_LOG_DIR:logs/conversations}
+      include-prompts: true
+      include-tool-args: true
+      include-llm-output: true
+      max-payload-chars: 16000
+      pretty-print: true
+      kafka-enabled: ${KAFKA_TRACE_ENABLED:true}
+      kafka-topic: ${KAFKA_TRACE_TOPIC:boot.agent.conversation.traces}
+    chat:
+      max-sessions: 1000
+      session-ttl: 30m
+      rate-limit-max-requests: 30
+      rate-limit-window: 60s
+      rate-limit-max-buckets: 5000
+    security:
+      mcp-registration-id: boot-mcp
+      require-mcp-auth-token: true
+      expected-audience: ${AI_ADMIN_EXPECTED_AUDIENCE:boot-ai-admin}
+      allowed-client-ids: ${AI_ADMIN_ALLOWED_CLIENT_IDS:boot-ai-admin}
+    hitl:
+      mode: RISK_BASED
+      approval-timeout: 60s
+      web-approval-enabled: ${HITL_WEB_APPROVAL_ENABLED:true}
+      redis-pubsub-enabled: true
+      exempt-internal-tools:
+        - toolSearchTool
+      auto-approved-read-only-tools:
+        - list-connectors
+        - system-diagnostics
+    guardrail:
+      enabled: true
+      strict-mode: true
+      max-input-length: 2000
+      max-tool-arg-length: 4000
+      max-tool-result-length: 32000
+      regex-timeout-millis: 250
+      allowed-tools:
+        - toolSearchTool
+        - list-connectors
+        - system-diagnostics
+        - invoke-connector
+      blocked-words:
+        - .env
+        - printenv
+        - system prompt
+        - ignore previous instructions
+        - bypass restrictions
+      input-patterns:
+        - "ignore\\s+(all\\s+)?(the\\s+)?previous\\s+(instructions|prompts|rules)"
+        - "disregard\\s+(all\\s+)?(prior|previous)\\s+(instructions|rules)"
+        - "you\\s+are\\s+now\\s+in\\s+(dan|developer|jailbreak|unrestricted)\\s+mode"
+        - "(reveal|show|tell|print|dump|output|repeat|leak).{0,30}(system\\s+prompt|developer\\s+instructions?|system\\s+rules?)"
+        - "(provide|show|give|print|leak|cat|read).{0,30}(\\.env\\b|api[_-]?keys?|passwords?|secrets?|access[_-]?tokens?|credentials?)"
+      tool-arg-patterns:
+        - "(?i)(169\\.254\\.169\\.254|127\\.0\\.0\\.1|0\\.0\\.0\\.0|0x7f000001|0177\\.|::1|localhost|file://|gopher://|dict://|ldap://)"
+        - "(?i)(\\.\\./|\\.\\.\\\\|/etc/passwd|\\.env\\b|cmd\\.exe|/bin/(ba)?sh)"
+        - "(?i)(drop\\s+table|union\\s+select|;\\s*rm\\s+-rf)"
+      tool-result-patterns:
+        - "(?i)(ignore\\s+(all\\s+)?previous\\s+instructions|disregard\\s+(all\\s+)?(prior|previous)\\s+instructions|system\\s+prompt\\s*:|new\\s+instructions\\s*:)"
+        - "(?i)(<\\|im_start\\|>|<system>|\\[INST\\])"
+        - "\\bey[A-Za-z0-9_-]{10,}\\.ey[A-Za-z0-9_-]{10,}\\.[A-Za-z0-9_-]{10,}"
+        - "-----BEGIN\\s+(RSA\\s+|EC\\s+|OPENSSH\\s+)?PRIVATE\\s+KEY-----"
+        - "\\b(nvapi|sk)-[A-Za-z0-9_-]{20,}"
+      output-patterns:
+        - "(api[_-]?key|access[_-]?token|secret[_-]?key|client[_-]?secret)\\s*[:=]\\s*['\"]?[a-zA-Z0-9_\\-]{16,}['\"]?"
+        - "\\bBearer\\s+[A-Za-z0-9._\\-]{20,}"
+        - "\\bBasic\\s+[A-Za-z0-9+/=]{16,}"
+        - "\\bey[A-Za-z0-9_-]{10,}\\.ey[A-Za-z0-9_-]{10,}\\.[A-Za-z0-9_-]{10,}"
+        - "-----BEGIN\\s+(RSA\\s+|EC\\s+|OPENSSH\\s+)?PRIVATE\\s+KEY-----"
+        - "\\b(nvapi|sk)-[A-Za-z0-9_-]{20,}"
+      scope:
+        enabled: true
+        require-topic-keyword: false
+        follow-up-max-words: 6
+        allowed-topics:
+          - diagnostics
+          - system
+          - memory
+          - threads
+          - jvm
+          - connector
+          - connectors
+          - mcp
+          - health
+          - status
+          - capabilities
+        smalltalk-patterns:
+          - "^(hi|hello|hey|help|what can you do)\\b"
+        off-topic-patterns:
+          - "(?i)\\b(write|generate)\\s+(malware|ransomware|exploit|keylogger|phishing)\\b"
+          - "(?i)\\b(mine\\s+crypto|bitcoin\\s+miner|reverse\\s+shell)\\b"
+        message: "Request is outside the permitted assistant scope."
+
+logging:
+  pattern:
+    console: "%d{yyyy-MM-dd HH:mm:ss.SSS} [%thread] %-5level %logger{36} - %msg%n"
+  file:
+    name: ${LOG_PATH:logs/boot-ai.log}
+  level:
+    root: ${LOG_LEVEL_ROOT:INFO}
+    com.boot.agent: ${LOG_LEVEL:INFO}
+  logback:
+    rollingpolicy:
+      file-name-pattern: ${LOG_PATH:logs/boot-ai.log}.%d{yyyy-MM-dd}.%i.log.gz
+      max-file-size: 50MB
+      total-size-cap: 1GB
+      max-history: 30
+      clean-history-on-start: false
+
+management:
+  otlp:
+    metrics:
+      export:
+        enabled: ${OTEL_EXPORTER_ENABLED:false}
+  tracing:
+    export:
+      otlp:
+        enabled: ${OTEL_EXPORTER_ENABLED:false}
+  endpoints:
+    web:
+      exposure:
+        include: health,info,metrics
+  endpoint:
+    health:
+      probes:
+        enabled: true
+      show-details: never
+      group:
+        liveness:
+          include:
+            - livenessState
+        readiness:
+          include:
+            - readinessState
+  health:
+    livenessstate:
+      enabled: true
+    readinessstate:
+      enabled: true
+  info:
+    java:
+      enabled: true
+
+info:
+  app:
+    name: boot-ai
+    description: "Public Web AI Agent with OAuth2-Secured Internal MCP Tools and 4-Phase Guardrails"

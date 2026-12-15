@@ -1,0 +1,125 @@
+server:
+  port: ${SERVER_PORT:8081}
+  shutdown: graceful
+  max-http-request-header-size: 8KB
+  compression:
+    enabled: true
+    min-response-size: 1KB
+  request:
+    header:
+      forwarded:
+        strategy: framework
+
+spring:
+  application:
+    name: boot-mcp
+  profiles:
+    active: ${SPRING_PROFILES_ACTIVE:local}
+  lifecycle:
+    timeout-per-shutdown-phase: 5m
+  threads:
+    virtual:
+      enabled: true
+  main:
+    banner-mode: console
+  jackson:
+    default-property-inclusion: non_null
+  http:
+    clients:
+      connect-timeout: 10s
+      read-timeout: 30s
+  data:
+    redis:
+      port: ${REDIS_PORT:6379}
+      timeout: 2s
+  ai:
+    mcp:
+      server:
+        enabled: true
+        name: boot-mcp
+        version: 1.0.0
+        instructions: "Modular MCP server exposing OAuth2-protected tools, resources, and prompts."
+        type: SYNC
+        protocol: STREAMABLE
+        request-timeout: 20s
+        streamable-http:
+          mcp-endpoint: /mcp
+          keep-alive-interval: 30s
+        capabilities:
+          tool: true
+          resource: true
+          prompt: true
+          completion: true
+  web:
+    error:
+      include-binding-errors: never
+      include-stacktrace: never
+      include-message: never
+
+boot:
+  mcp:
+    connectors:
+      cache-ttl: 60s
+      cache-max-entries: 500
+      rate-limit-max-requests: 60
+      rate-limit-window: 60s
+      rate-limit-max-buckets: 5000
+      state-store: ${MCP_STATE_STORE:redis}
+    security:
+      expected-audience: ${MCP_EXPECTED_AUDIENCE:boot-mcp}
+      allowed-client-ids: ${MCP_ALLOWED_CLIENT_IDS:boot-ai}
+
+logging:
+  pattern:
+    console: "%d{yyyy-MM-dd HH:mm:ss.SSS} [%thread] %-5level %logger{36} - %msg%n"
+  file:
+    name: ${LOG_PATH:logs/boot-mcp.log}
+  level:
+    root: ${LOG_LEVEL_ROOT:INFO}
+    com.boot.mcp: ${LOG_LEVEL:INFO}
+  logback:
+    rollingpolicy:
+      file-name-pattern: ${LOG_PATH:logs/boot-mcp.log}.%d{yyyy-MM-dd}.%i.log.gz
+      max-file-size: 50MB
+      total-size-cap: 1GB
+      max-history: 30
+      clean-history-on-start: false
+
+management:
+  otlp:
+    metrics:
+      export:
+        enabled: ${OTEL_EXPORTER_ENABLED:false}
+  tracing:
+    export:
+      otlp:
+        enabled: ${OTEL_EXPORTER_ENABLED:false}
+  endpoints:
+    web:
+      exposure:
+        include: health,info,metrics
+  endpoint:
+    health:
+      probes:
+        enabled: true
+      show-details: never
+      group:
+        liveness:
+          include:
+            - livenessState
+        readiness:
+          include:
+            - readinessState
+  health:
+    livenessstate:
+      enabled: true
+    readinessstate:
+      enabled: true
+  info:
+    java:
+      enabled: true
+
+info:
+  app:
+    name: boot-mcp
+    description: "OAuth2-secured Modular Monolith MCP Server"

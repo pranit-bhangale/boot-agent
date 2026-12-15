@@ -1,0 +1,29 @@
+spring:
+  security:
+    user:
+      name: ${ANALYTICS_ADMIN_USER:analytics-admin}
+      password: ${ANALYTICS_ADMIN_PASSWORD:change_me_analytics_admin_password}
+  datasource:
+    url: ${POSTGRES_URL:jdbc:postgresql://postgres:5432/boot_analytics}
+    username: ${POSTGRES_USER:postgres}
+    password: ${POSTGRES_PASSWORD:postgres}
+    hikari:
+      maximum-pool-size: 20
+      minimum-idle: 4
+  flyway:
+    validate-on-migrate: true
+  kafka:
+    bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:kafka:9092}
+
+boot:
+  analytics:
+    clickhouse:
+      jdbc-url: ${CLICKHOUSE_JDBC_URL:jdbc:ch://clickhouse:8123/boot_analytics}
+      username: ${CLICKHOUSE_USER:analytics}
+      password: ${CLICKHOUSE_PASSWORD:change_me_clickhouse_password}
+      auto-init-schema: ${CLICKHOUSE_AUTO_INIT_SCHEMA:false}
+      max-pool-size: 20
+      min-idle: 4
+    security:
+      issuer-uri: ${OAUTH2_ISSUER_URI:http://boot-authorization:9000}
+      jwk-set-uri: ${OAUTH2_JWK_SET_URI:http://boot-authorization:9000/oauth2/jwks}

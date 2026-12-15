@@ -1,0 +1,56 @@
+spring:
+  datasource:
+    url: ${POSTGRES_URL:jdbc:postgresql://localhost:5432/boot_ai}
+    username: ${POSTGRES_USER:postgres}
+    password: ${POSTGRES_PASSWORD:postgres}
+    hikari:
+      maximum-pool-size: 10
+      minimum-idle: 2
+  data:
+    redis:
+      host: ${REDIS_HOST:localhost}
+      password: ${REDIS_PASSWORD:}
+  security:
+    oauth2:
+      client:
+        registration:
+          boot-mcp:
+            provider: auth-server
+            client-id: ${MCP_CLIENT_ID:boot-ai}
+            client-secret: ${MCP_CLIENT_SECRET:local-dev-secret}
+            client-authentication-method: client_secret_basic
+            authorization-grant-type: client_credentials
+            scope:
+              - mcp:tools:read
+              - mcp:tools:execute
+              - mcp:resources:read
+              - mcp:prompts:read
+        provider:
+          auth-server:
+            token-uri: ${OAUTH2_TOKEN_URI:http://localhost:9000/oauth2/token}
+  kafka:
+    bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:localhost:29092}
+  ai:
+    openai:
+      api-key: ${CHAT_KEY:}
+      base-url: ${CHAT_BASE_URL:https://integrate.api.nvidia.com/v1}
+      chat:
+        model: ${CHAT_MODEL:nvidia/nemotron-3.5-lightning-30b-a3b}
+    mcp:
+      client:
+        streamable-http:
+          connections:
+            boot-mcp:
+              url: ${MCP_SERVER_URL:http://localhost:8081}
+
+boot:
+  agent:
+    security:
+      issuer-uri: ${OAUTH2_ISSUER_URI:http://localhost:9000}
+      jwk-set-uri: ${OAUTH2_JWK_SET_URI:http://localhost:9000/oauth2/jwks}
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,modulith,metrics

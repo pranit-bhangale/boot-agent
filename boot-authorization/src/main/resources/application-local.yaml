@@ -1,0 +1,43 @@
+spring:
+  datasource:
+    url: ${POSTGRES_URL:jdbc:postgresql://localhost:5432/boot_authorization}
+    username: ${POSTGRES_USER:postgres}
+    password: ${POSTGRES_PASSWORD:postgres}
+    hikari:
+      maximum-pool-size: 10
+      minimum-idle: 2
+
+boot:
+  auth:
+    issuer-uri: ${AUTH_ISSUER_URI:http://localhost:9000}
+    access-token-ttl: ${AUTH_ACCESS_TOKEN_TTL:1h}
+    jwk:
+      key-id: ${AUTH_JWK_KEY_ID:boot-auth-rsa-1}
+      public-key-path: ${AUTH_JWK_PUBLIC_KEY_PATH:key/public_key.pem}
+      private-key-path: ${AUTH_JWK_PRIVATE_KEY_PATH:key/private_key.pem}
+      allow-ephemeral: ${AUTH_ALLOW_EPHEMERAL:false}
+    clients:
+      boot-ai:
+        client-secret: ${MCP_CLIENT_SECRET:local-dev-secret}
+        tenant-id: ${MCP_TENANT_ID:default}
+        audiences: [ boot-mcp ]
+        scopes: [ mcp:tools:read, mcp:tools:execute, mcp:resources:read, mcp:prompts:read ]
+        roles: [ AGENT_CLIENT ]
+      boot-ai-admin:
+        client-secret: ${BOOT_AI_ADMIN_CLIENT_SECRET:ai-admin-local-secret}
+        tenant-id: ${BOOT_AI_ADMIN_TENANT_ID:default}
+        audiences: [ boot-ai-admin ]
+        scopes: [ ai-admin:read, ai-admin:execute ]
+        roles: [ ADMIN ]
+      analytics-admin:
+        client-secret: ${ANALYTICS_ADMIN_CLIENT_SECRET:analytics-admin-local-secret}
+        tenant-id: ${ANALYTICS_TENANT_ID:default}
+        audiences: [ boot-analytics ]
+        scopes: [ analytics:read ]
+        roles: [ ADMIN ]
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,modulith,metrics

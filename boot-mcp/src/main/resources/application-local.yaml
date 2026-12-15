@@ -1,0 +1,17 @@
+spring:
+  data:
+    redis:
+      host: ${REDIS_HOST:localhost}
+      password: ${REDIS_PASSWORD:}
+
+boot:
+  mcp:
+    security:
+      issuer-uri: ${OAUTH2_ISSUER_URI:http://localhost:9000}
+      jwk-set-uri: ${OAUTH2_JWK_SET_URI:http://localhost:9000/oauth2/jwks}
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,modulith,metrics
