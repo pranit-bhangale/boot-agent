@@ -133,8 +133,6 @@ desktop.ini
 develop-eggs/
 downloads/
 eggs/
-lib/
-lib64/
 parts/
 sdist/
 var/
