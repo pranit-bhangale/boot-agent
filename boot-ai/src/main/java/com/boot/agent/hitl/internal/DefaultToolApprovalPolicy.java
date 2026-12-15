@@ -87,14 +87,16 @@ class DefaultToolApprovalPolicy implements ToolApprovalPolicy {
     @Override
     public boolean requiresApproval(String conversationId, String toolName, boolean readOnlyHint) {
         if (toolName == null || toolName.isBlank()) return true;
-        if (this.properties.exemptInternalTools().contains(toolName)) return false;
+        String normalizedTool = toolName.trim();
+        if (this.properties.exemptInternalTools().contains(normalizedTool)) return false;
         String convId = normalizeConversationId(conversationId);
-        Integer count = this.jdbcTemplate.queryForObject(CHECK_ALLOWLIST_SQL, Integer.class, convId, toolName);
+        Integer count = this.jdbcTemplate.queryForObject(CHECK_ALLOWLIST_SQL, Integer.class, convId, normalizedTool);
         if (count != null && count > 0) return false;
         ApprovalMode current = currentMode();
-        return current != ApprovalMode.RISK_BASED
-                || !readOnlyHint
-                || !this.properties.autoApprovedReadOnlyTools().contains(toolName);
+        if (current != ApprovalMode.RISK_BASED) {
+            return true;
+        }
+        return !readOnlyHint && !this.properties.autoApprovedReadOnlyTools().contains(normalizedTool);
     }
 
     @Override

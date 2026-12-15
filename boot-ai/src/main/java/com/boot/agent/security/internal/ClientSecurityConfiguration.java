@@ -64,9 +64,6 @@ import java.util.Set;
 class ClientSecurityConfiguration {
 
     private static final String[] URLS = {
-            "/",
-            "/index.html",
-            "/favicon.ico",
             "/api/v1/chat",
             "/api/v1/chat/**",
             "/actuator/health/**",

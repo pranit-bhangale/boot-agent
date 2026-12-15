@@ -36,6 +36,7 @@ class HumanApprovalToolCallingManager implements ToolCallingManager {
     private final DefaultToolCallingManager delegate;
     private final ToolCallGuardrailInterceptor guardrailInterceptor;
     private final ToolApprovalCoordinator approvalCoordinator;
+    private final ToolMetadataResolver metadataResolver;
     private final ApplicationEventPublisher events;
 
     HumanApprovalToolCallingManager(
@@ -44,6 +45,7 @@ class HumanApprovalToolCallingManager implements ToolCallingManager {
             ObjectProvider<ToolExecutionExceptionProcessor> exceptionProcessor,
             ToolCallGuardrailInterceptor guardrailInterceptor,
             ToolApprovalCoordinator approvalCoordinator,
+            ToolMetadataResolver metadataResolver,
             ApplicationEventPublisher events
     ) {
         DefaultToolCallingManager.Builder builder = DefaultToolCallingManager.builder();
@@ -53,6 +55,7 @@ class HumanApprovalToolCallingManager implements ToolCallingManager {
         this.delegate = builder.build();
         this.guardrailInterceptor = guardrailInterceptor;
         this.approvalCoordinator = approvalCoordinator;
+        this.metadataResolver = metadataResolver;
         this.events = events;
     }
 
@@ -94,13 +97,16 @@ class HumanApprovalToolCallingManager implements ToolCallingManager {
         for (int i = 0; i < toolCalls.size(); i++) {
             AssistantMessage.ToolCall call = toolCalls.get(i);
             String key = keys.get(i);
-            if (!this.guardrailInterceptor.isToolCallSafe(call.name(), call.arguments())) {
+            ToolMetadataResolver.ResolvedToolInfo toolInfo = this.metadataResolver.resolve(prompt, call.name());
+            if (!this.guardrailInterceptor.isToolCallSafe(toolInfo.effectiveName(), call.arguments())) {
                 this.events.publishEvent(ToolApprovalAuditEvent.of(
-                        key, call.name(), false, false, "Blocked by tool-call guardrail"));
+                        key, toolInfo.effectiveName(), false, false, "Blocked by tool-call guardrail"));
                 enforced.add(ToolCallDecision.deny(key, "Blocked by tool security guardrail policy."));
             } else {
                 ToolCallDecision provided = providedDecisions != null ? providedDecisions.decisionOn(key) : null;
-                enforced.add(provided != null ? provided : this.approvalCoordinator.decide(call, key, conversationId));
+                enforced.add(provided != null
+                        ? provided
+                        : this.approvalCoordinator.decide(call, key, conversationId, toolInfo));
             }
         }
         ToolExecutionResult rawResult = this.delegate.executeToolCalls(prompt, chatResponse, new ToolCallDecisions(enforced));

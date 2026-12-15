@@ -6,14 +6,18 @@ import com.boot.mcp.shared.api.McpEnvelope;
 import java.util.concurrent.CompletableFuture;
 
 /**
- * Generic SPI for plugging any URI-addressable data source into {@code @McpResource}.
+ * Generic Service Provider Interface (SPI) for plugging any URI-addressable data source into {@code @McpResource}.
  *
  * @param <Q> query or URI parameter record
  * @param <R> resource payload type
  */
 public interface ResourceConnector<Q, R> {
 
-    String id();
+    ConnectorMetadata metadata();
+
+    default String id() {
+        return metadata().id();
+    }
 
     Class<Q> queryType();
 

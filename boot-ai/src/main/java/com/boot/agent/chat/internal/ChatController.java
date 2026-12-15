@@ -2,7 +2,8 @@ package com.boot.agent.chat.internal;
 
 import com.boot.agent.chat.api.AgentChatService;
 import com.boot.agent.hitl.api.ApprovalDecision;
-import com.boot.agent.hitl.api.ToolCallApprovalRequest;
+import com.boot.agent.hitl.api.PublicApprovalPrompt;
+import com.boot.agent.hitl.api.WebApprovalService;
 import com.boot.agent.shared.api.AgentTurnResult;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
@@ -74,12 +75,16 @@ class ChatController {
     }
 
     @GetMapping("/session/{conversationId}/approvals")
-    ResponseEntity<List<ToolCallApprovalRequest>> listSessionApprovals(
+    ResponseEntity<List<PublicApprovalPrompt>> listSessionApprovals(
             @PathVariable String conversationId,
             HttpServletRequest request
     ) {
         this.rateLimiter.checkAllowed(clientKey(request));
-        return ResponseEntity.ok(this.chatService.listPendingApprovals(conversationId));
+        List<PublicApprovalPrompt> items = this.chatService.listPendingApprovals(conversationId)
+                .stream()
+                .map(PublicApprovalPrompt::from)
+                .toList();
+        return ResponseEntity.ok(items);
     }
 
     @PostMapping("/session/{conversationId}/approvals/{toolCallId}")
@@ -97,16 +102,31 @@ class ChatController {
             case ABORT -> ApprovalDecision.abort(payload.reason());
         };
         try {
-            boolean applied = this.chatService.submitApprovalDecision(conversationId, toolCallId, decision);
-            if (!applied) {
-                throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Pending approval not found for session.");
+            WebApprovalService.DecisionStatus status =
+                    this.chatService.submitApprovalDecisionWithStatus(conversationId, toolCallId, decision);
+            switch (status) {
+                case APPLIED -> {
+                    return ResponseEntity.ok(ApprovalResult.builder()
+                            .conversationId(conversationId)
+                            .toolCallId(toolCallId)
+                            .action(payload.action())
+                            .applied(true)
+                            .build());
+                }
+                case EXPIRED -> throw new ResponseStatusException(
+                        HttpStatus.GONE,
+                        "Approval request timed out; tool was not executed."
+                );
+                case ALREADY_RESOLVED -> throw new ResponseStatusException(
+                        HttpStatus.CONFLICT,
+                        "Approval request has already been resolved."
+                );
+                case NOT_FOUND -> throw new ResponseStatusException(
+                        HttpStatus.NOT_FOUND,
+                        "Pending approval not found for session."
+                );
             }
-            return ResponseEntity.ok(ApprovalResult.builder()
-                    .conversationId(conversationId)
-                    .toolCallId(toolCallId)
-                    .action(payload.action())
-                    .applied(true)
-                    .build());
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Pending approval not found for session.");
         } catch (IllegalStateException ex) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, ex.getMessage());
         }

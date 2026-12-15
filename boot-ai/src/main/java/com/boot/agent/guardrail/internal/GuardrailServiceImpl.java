@@ -6,9 +6,11 @@ import com.boot.agent.guardrail.api.GuardrailResult;
 import com.boot.agent.guardrail.api.GuardrailService;
 import com.boot.agent.guardrail.api.GuardrailViolation;
 import com.boot.agent.guardrail.api.GuardrailViolationException;
+import com.boot.agent.guardrail.api.ToolAllowlistProvider;
 import com.boot.agent.guardrail.api.ValidationPhase;
 import jakarta.annotation.PreDestroy;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.core.annotation.AnnotationAwareOrderComparator;
 import org.springframework.stereotype.Service;
@@ -29,17 +31,20 @@ class GuardrailServiceImpl implements GuardrailService {
 
     private final GuardrailProperties properties;
     private final List<GuardrailValidator> validators;
+    private final ObjectProvider<List<ToolAllowlistProvider>> allowlistProviders;
     private final ApplicationEventPublisher events;
     private final ExecutorService virtualExecutor = Executors.newVirtualThreadPerTaskExecutor();
 
     GuardrailServiceImpl(
             GuardrailProperties properties,
             List<GuardrailValidator> validators,
+            ObjectProvider<List<ToolAllowlistProvider>> allowlistProviders,
             ApplicationEventPublisher events
     ) {
         this.properties = properties;
         this.validators = new ArrayList<>(validators);
         AnnotationAwareOrderComparator.sort(this.validators);
+        this.allowlistProviders = allowlistProviders;
         this.events = events;
     }
 
@@ -116,7 +121,12 @@ class GuardrailServiceImpl implements GuardrailService {
     public void validateToolCall(String toolName, String argumentsJson) {
         if (this.properties.enabled() && !this.properties.allowedTools().isEmpty()) {
             String normalizedName = toolName != null ? toolName.trim() : "";
-            if (!this.properties.allowedTools().contains(normalizedName)) {
+            boolean staticallyAllowed = this.properties.allowedTools().contains(normalizedName);
+            boolean dynamicallyAllowed = !staticallyAllowed && this.allowlistProviders
+                    .getIfAvailable(List::of)
+                    .stream()
+                    .anyMatch(provider -> provider.isToolAllowed(normalizedName));
+            if (!staticallyAllowed && !dynamicallyAllowed) {
                 String msg = this.properties.violationMessage(ValidationPhase.TOOL_CALL);
                 GuardrailViolation violation = new GuardrailViolation(
                         ValidationPhase.TOOL_CALL, "TOOL_NOT_ALLOWLISTED", normalizedName, msg);

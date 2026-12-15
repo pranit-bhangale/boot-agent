@@ -106,9 +106,7 @@ boot:
       redis-pubsub-enabled: true
       exempt-internal-tools:
         - toolSearchTool
-      auto-approved-read-only-tools:
-        - list-connectors
-        - system-diagnostics
+      auto-approved-read-only-tools: []
     guardrail:
       enabled: true
       strict-mode: true
@@ -118,9 +116,6 @@ boot:
       regex-timeout-millis: 250
       allowed-tools:
         - toolSearchTool
-        - list-connectors
-        - system-diagnostics
-        - invoke-connector
       blocked-words:
         - .env
         - printenv
@@ -155,14 +150,16 @@ boot:
         require-topic-keyword: false
         follow-up-max-words: 6
         allowed-topics:
-          - diagnostics
-          - system
-          - memory
-          - threads
-          - jvm
-          - connector
-          - connectors
-          - mcp
+          - weather
+          - forecast
+          - temperature
+          - city
+          - calculation
+          - calculate
+          - math
+          - arithmetic
+          - expression
+          - formulas
           - health
           - status
           - capabilities

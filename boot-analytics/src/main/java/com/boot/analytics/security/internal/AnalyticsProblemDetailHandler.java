@@ -24,7 +24,7 @@ class AnalyticsProblemDetailHandler {
     @ExceptionHandler(AccessDeniedException.class)
     ProblemDetail handleAccessDenied(AccessDeniedException ex) {
         log.warn("[SECURITY] [ACCESS-DENIED] {}", ex.getMessage());
-        ProblemDetail pd = ProblemDetail.forStatusAndDetail(HttpStatus.FORBIDDEN, "Insufficient OAuth2 scope or permissions.");
+        ProblemDetail pd = ProblemDetail.forStatusAndDetail(HttpStatus.FORBIDDEN, "Access denied.");
         pd.setTitle("Forbidden");
         return pd;
     }

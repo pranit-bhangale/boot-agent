@@ -23,6 +23,8 @@ boot:
     hitl:
       web-approval-enabled: true
       redis-pubsub-enabled: false
+      auto-approved-read-only-tools:
+        - weather-forecast
     logging:
       enabled: true
       kafka-enabled: false
@@ -30,9 +32,8 @@ boot:
     guardrail:
       allowed-tools:
         - toolSearchTool
-        - list-connectors
-        - system-diagnostics
-        - invoke-connector
+        - weather-forecast
+        - calculate
         - echo-tool
 
 management:

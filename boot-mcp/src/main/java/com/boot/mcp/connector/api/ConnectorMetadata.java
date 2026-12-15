@@ -5,7 +5,7 @@ import lombok.Builder;
 import java.time.Duration;
 
 /**
- * Declarative metadata describing a pluggable {@link CapabilityConnector}.
+ * Declarative operational metadata describing a pluggable MCP connector.
  */
 @Builder
 public record ConnectorMetadata(
@@ -13,19 +13,10 @@ public record ConnectorMetadata(
         String name,
         String description,
         String category,
-        RiskLevel riskLevel,
-        String requiredScope,
         Duration timeout,
         boolean cacheable
 ) {
     public ConnectorMetadata {
         if (timeout == null || timeout.isNegative() || timeout.isZero()) timeout = Duration.ofSeconds(15);
-        if (riskLevel == null) riskLevel = RiskLevel.STANDARD;
-    }
-
-    public enum RiskLevel {
-        READ_ONLY,
-        STANDARD,
-        ELEVATED
     }
 }

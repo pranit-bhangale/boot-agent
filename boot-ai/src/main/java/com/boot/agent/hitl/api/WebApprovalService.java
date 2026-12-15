@@ -7,6 +7,13 @@ import java.util.List;
  */
 public interface WebApprovalService {
 
+    enum DecisionStatus {
+        APPLIED,
+        NOT_FOUND,
+        EXPIRED,
+        ALREADY_RESOLVED
+    }
+
     List<ToolCallApprovalRequest> listPending();
 
     List<ToolCallApprovalRequest> listPendingForConversation(String conversationId);
@@ -14,4 +21,18 @@ public interface WebApprovalService {
     boolean submitDecision(String toolCallId, ApprovalDecision decision);
 
     boolean submitDecisionForConversation(String conversationId, String toolCallId, ApprovalDecision decision);
+
+    default DecisionStatus submitDecisionWithStatus(String toolCallId, ApprovalDecision decision) {
+        return submitDecision(toolCallId, decision) ? DecisionStatus.APPLIED : DecisionStatus.NOT_FOUND;
+    }
+
+    default DecisionStatus submitDecisionForConversationWithStatus(
+            String conversationId,
+            String toolCallId,
+            ApprovalDecision decision
+    ) {
+        return submitDecisionForConversation(conversationId, toolCallId, decision)
+                ? DecisionStatus.APPLIED
+                : DecisionStatus.NOT_FOUND;
+    }
 }

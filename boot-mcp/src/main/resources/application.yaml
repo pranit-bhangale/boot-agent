@@ -65,6 +65,10 @@ boot:
       rate-limit-window: 60s
       rate-limit-max-buckets: 5000
       state-store: ${MCP_STATE_STORE:redis}
+    weather:
+      geocoding-base-url: ${WEATHER_GEOCODING_URL:https://geocoding-api.open-meteo.com/v1/search}
+      forecast-base-url: ${WEATHER_FORECAST_URL:https://api.open-meteo.com/v1/forecast}
+      request-timeout: ${WEATHER_REQUEST_TIMEOUT:10s}
     security:
       expected-audience: ${MCP_EXPECTED_AUDIENCE:boot-mcp}
       allowed-client-ids: ${MCP_ALLOWED_CLIENT_IDS:boot-ai}

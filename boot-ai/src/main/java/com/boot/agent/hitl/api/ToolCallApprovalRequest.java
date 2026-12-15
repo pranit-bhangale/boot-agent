@@ -15,7 +15,13 @@ public record ToolCallApprovalRequest(
         String argumentsJson,
         String riskTier,
         String source,
+        String promptMessage,
         Instant createdAt,
         Instant expiresAt
 ) {
+    public ToolCallApprovalRequest {
+        if ((promptMessage == null || promptMessage.isBlank()) && toolName != null && !toolName.isBlank()) {
+            promptMessage = "Do you want to execute the tool '%s'?".formatted(toolName);
+        }
+    }
 }

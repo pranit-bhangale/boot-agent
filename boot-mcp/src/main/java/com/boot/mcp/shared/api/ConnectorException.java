@@ -24,6 +24,7 @@ public class ConnectorException extends RuntimeException {
     }
 
     public enum ErrorCode {
-        VALIDATION_FAILED
+        VALIDATION_FAILED,
+        UPSTREAM_FAILURE
     }
 }

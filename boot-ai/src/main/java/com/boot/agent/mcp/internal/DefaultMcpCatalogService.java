@@ -76,11 +76,24 @@ class DefaultMcpCatalogService implements McpCatalogService {
     public CompletableFuture<List<McpResourceEntry>> listResourcesAsync() {
         return fanOut(client -> {
             String server = safeServerName(client);
-            return client.listResources()
-                    .resources()
-                    .stream()
-                    .map(r -> new McpResourceEntry(server, r.uri(), r.name(), r.mimeType(), r.description()))
-                    .toList();
+            java.util.ArrayList<McpResourceEntry> entries = new java.util.ArrayList<>();
+            var staticRes = client.listResources();
+            if (staticRes != null && staticRes.resources() != null) {
+                staticRes.resources().forEach(r -> entries.add(
+                        new McpResourceEntry(server, r.uri(), r.name(), r.mimeType(), r.description())
+                ));
+            }
+            try {
+                var templatedRes = client.listResourceTemplates();
+                if (templatedRes != null && templatedRes.resourceTemplates() != null) {
+                    templatedRes.resourceTemplates().forEach(t -> entries.add(
+                            new McpResourceEntry(server, t.uriTemplate(), t.name(), t.mimeType(), t.description())
+                    ));
+                }
+            } catch (Exception ex) {
+                log.debug("[MCP] Skipping resource template listing for server={}: {}", server, ex.getMessage());
+            }
+            return List.copyOf(entries);
         });
     }
 

@@ -2,7 +2,7 @@ name: boot-agent
 
 services:
   redis:
-    image: redis:7-alpine
+    image: redis:latest
     container_name: boot-agent-redis
     command: [ "redis-server", "--appendonly", "yes" ]
     ports:
@@ -63,7 +63,7 @@ services:
     environment:
       CLICKHOUSE_DB: ${CLICKHOUSE_DB:-boot_analytics}
       CLICKHOUSE_USER: ${CLICKHOUSE_USER:-analytics}
-      CLICKHOUSE_PASSWORD: ${CLICKHOUSE_PASSWORD:-change_me_clickhouse_password}
+      CLICKHOUSE_PASSWORD: ${CLICKHOUSE_PASSWORD:-pass}
       CLICKHOUSE_DEFAULT_ACCESS_MANAGEMENT: 1
     volumes:
       - clickhouse_data:/var/lib/clickhouse

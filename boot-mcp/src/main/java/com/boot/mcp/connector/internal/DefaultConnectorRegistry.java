@@ -3,7 +3,9 @@ package com.boot.mcp.connector.internal;
 import com.boot.mcp.connector.api.CapabilityConnector;
 import com.boot.mcp.connector.api.ConnectorMetadata;
 import com.boot.mcp.connector.api.ConnectorRegistry;
+import com.boot.mcp.connector.api.PromptConnector;
 import com.boot.mcp.connector.api.ResourceConnector;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.stereotype.Component;
 
 import java.util.List;
@@ -13,22 +15,26 @@ import java.util.function.Function;
 import java.util.stream.Collectors;
 
 /**
- * Spring-backed registry auto-discovering all {@link CapabilityConnector} and {@link ResourceConnector} beans.
+ * Spring-backed registry auto-discovering all tool, resource, and prompt connector beans.
  */
 @Component
 class DefaultConnectorRegistry implements ConnectorRegistry {
 
     private final Map<String, CapabilityConnector<?, ?>> capabilities;
     private final Map<String, ResourceConnector<?, ?>> resources;
+    private final Map<String, PromptConnector<?>> prompts;
 
     DefaultConnectorRegistry(
-            List<CapabilityConnector<?, ?>> capabilityList,
-            List<ResourceConnector<?, ?>> resourceList
+            ObjectProvider<List<CapabilityConnector<?, ?>>> capabilityListProvider,
+            ObjectProvider<List<ResourceConnector<?, ?>>> resourceListProvider,
+            ObjectProvider<List<PromptConnector<?>>> promptListProvider
     ) {
-        this.capabilities = capabilityList.stream()
+        this.capabilities = capabilityListProvider.getIfAvailable(List::of).stream()
                 .collect(Collectors.toUnmodifiableMap(c -> c.metadata().id(), Function.identity()));
-        this.resources = resourceList.stream()
+        this.resources = resourceListProvider.getIfAvailable(List::of).stream()
                 .collect(Collectors.toUnmodifiableMap(ResourceConnector::id, Function.identity()));
+        this.prompts = promptListProvider.getIfAvailable(List::of).stream()
+                .collect(Collectors.toUnmodifiableMap(PromptConnector::id, Function.identity()));
     }
 
     @Override
@@ -67,6 +73,16 @@ class DefaultConnectorRegistry implements ConnectorRegistry {
     }
 
     @Override
+    @SuppressWarnings("unchecked")
+    public <ARGS> Optional<PromptConnector<ARGS>> findPrompt(String id, Class<ARGS> argType) {
+        PromptConnector<?> found = this.prompts.get(id);
+        if (found == null || !found.argumentType().equals(argType)) {
+            return Optional.empty();
+        }
+        return Optional.of((PromptConnector<ARGS>) found);
+    }
+
+    @Override
     public List<ConnectorMetadata> listCapabilities() {
         return listCapabilities(null);
     }
@@ -79,5 +95,15 @@ class DefaultConnectorRegistry implements ConnectorRegistry {
                 .map(CapabilityConnector::metadata)
                 .filter(meta -> normalized == null || meta.category().equalsIgnoreCase(normalized))
                 .toList();
+    }
+
+    @Override
+    public List<ConnectorMetadata> listResources() {
+        return this.resources.values().stream().map(ResourceConnector::metadata).toList();
+    }
+
+    @Override
+    public List<ConnectorMetadata> listPrompts() {
+        return this.prompts.values().stream().map(PromptConnector::metadata).toList();
     }
 }

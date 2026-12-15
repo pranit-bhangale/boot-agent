@@ -6,8 +6,10 @@ import com.boot.agent.guardrail.api.GuardrailService;
 import com.boot.agent.guardrail.api.GuardrailViolationException;
 import com.boot.agent.hitl.api.ApprovalDecision;
 import com.boot.agent.hitl.api.HitlApprovalRequestedEvent;
+import com.boot.agent.hitl.api.HitlApprovalResolvedEvent;
 import com.boot.agent.hitl.api.HitlConversationContext;
 import com.boot.agent.hitl.api.HumanApprovalAbortException;
+import com.boot.agent.hitl.api.PublicApprovalPrompt;
 import com.boot.agent.hitl.api.ToolCallApprovalRequest;
 import com.boot.agent.hitl.api.WebApprovalService;
 import com.boot.agent.shared.api.AgentJsonSupport;
@@ -47,6 +49,7 @@ class DefaultAgentChatService implements AgentChatService {
     private final ObjectProvider<WebApprovalService> webApprovalServiceProvider;
     private final ApplicationEventPublisher events;
     private final Map<String, Consumer<ToolCallApprovalRequest>> streamApprovalListeners = new ConcurrentHashMap<>();
+    private final Map<String, Consumer<HitlApprovalResolvedEvent>> streamApprovalResolvedListeners = new ConcurrentHashMap<>();
 
     DefaultAgentChatService(
             ObjectProvider<ChatClient> chatClientProvider,
@@ -76,6 +79,17 @@ class DefaultAgentChatService implements AgentChatService {
         Consumer<ToolCallApprovalRequest> listener = this.streamApprovalListeners.get(convId);
         if (listener != null) {
             listener.accept(event.request());
+        }
+    }
+
+    @EventListener
+    void onHitlApprovalResolved(HitlApprovalResolvedEvent event) {
+        if (event == null) return;
+        String convId = event.conversationId();
+        if (convId == null || convId.isBlank()) return;
+        Consumer<HitlApprovalResolvedEvent> listener = this.streamApprovalResolvedListeners.get(convId);
+        if (listener != null) {
+            listener.accept(event);
         }
     }
 
@@ -204,7 +218,14 @@ class DefaultAgentChatService implements AgentChatService {
             HitlConversationContext.set(convId);
             this.streamApprovalListeners.put(
                     convId,
-                    request -> sideEvents.tryEmitNext(sse("approval_required", AgentJsonSupport.toJson(request)))
+                    request -> sideEvents.tryEmitNext(sse(
+                            "approval_required",
+                            AgentJsonSupport.toJson(PublicApprovalPrompt.from(request))
+                    ))
+            );
+            this.streamApprovalResolvedListeners.put(
+                    convId,
+                    resolved -> sideEvents.tryEmitNext(sse("approval_resolved", AgentJsonSupport.toJson(resolved)))
             );
             return chatClient.prompt()
                     .advisors(observer)
@@ -217,6 +238,7 @@ class DefaultAgentChatService implements AgentChatService {
                     .map(token -> sse("token", AgentJsonSupport.toJson(token)))
                     .doFinally(ignored -> {
                         this.streamApprovalListeners.remove(convId);
+                        this.streamApprovalResolvedListeners.remove(convId);
                         HitlConversationContext.clear();
                         sideEvents.tryEmitComplete();
                     });
@@ -263,11 +285,21 @@ class DefaultAgentChatService implements AgentChatService {
 
     @Override
     public boolean submitApprovalDecision(String conversationId, String toolCallId, ApprovalDecision decision) {
+        return submitApprovalDecisionWithStatus(conversationId, toolCallId, decision)
+                == WebApprovalService.DecisionStatus.APPLIED;
+    }
+
+    @Override
+    public WebApprovalService.DecisionStatus submitApprovalDecisionWithStatus(
+            String conversationId,
+            String toolCallId,
+            ApprovalDecision decision
+    ) {
         String convId = this.sessionManager.validateActive(conversationId);
         WebApprovalService service = this.webApprovalServiceProvider.getIfAvailable();
         if (service == null) {
             throw new IllegalStateException("Web HITL approval is disabled.");
         }
-        return service.submitDecisionForConversation(convId, toolCallId, decision);
+        return service.submitDecisionForConversationWithStatus(convId, toolCallId, decision);
     }
 }

@@ -56,10 +56,13 @@ class WebApprovalPrompter implements ApprovalPrompter, WebApprovalService {
             ) VALUES (?, ?, ?, ?, ?, ?, 'PENDING', ?, ?)
             """;
 
+    private static final String TIMEOUT_REASON = "Unable to process the request due to approval timeout.";
+
     private static final String EXPIRE_STALE_SQL = """
             UPDATE hitl_approval_requests
             SET status = 'TIMED_OUT',
-                reason = 'Human approval timed out (fail-closed).',
+                reason = 'Unable to process the request due to approval timeout.',
+                abort_turn = false,
                 resolved_at = ?
             WHERE status = 'PENDING' AND expires_at < ?
             """;
@@ -98,10 +101,23 @@ class WebApprovalPrompter implements ApprovalPrompter, WebApprovalService {
             WHERE tool_call_id = ?
             """;
 
+    private static final String SELECT_STATUS_SQL = """
+            SELECT status, expires_at
+            FROM hitl_approval_requests
+            WHERE tool_call_id = ?
+            """;
+
+    private static final String SELECT_STATUS_BY_CONV_SQL = """
+            SELECT status, expires_at
+            FROM hitl_approval_requests
+            WHERE tool_call_id = ? AND conversation_id = ?
+            """;
+
     private static final String MARK_TIMED_OUT_SQL = """
             UPDATE hitl_approval_requests
             SET status = 'TIMED_OUT',
-                reason = 'Human approval timed out or failed (fail-closed).',
+                reason = 'Unable to process the request due to approval timeout.',
+                abort_turn = false,
                 resolved_at = ?
             WHERE tool_call_id = ? AND status = 'PENDING'
             """;
@@ -206,13 +222,27 @@ class WebApprovalPrompter implements ApprovalPrompter, WebApprovalService {
 
     @Override
     public boolean submitDecision(String toolCallId, ApprovalDecision decision) {
-        return applyDecision(null, toolCallId, decision);
+        return submitDecisionWithStatus(toolCallId, decision) == DecisionStatus.APPLIED;
     }
 
     @Override
     public boolean submitDecisionForConversation(String conversationId, String toolCallId, ApprovalDecision decision) {
+        return submitDecisionForConversationWithStatus(conversationId, toolCallId, decision) == DecisionStatus.APPLIED;
+    }
+
+    @Override
+    public DecisionStatus submitDecisionWithStatus(String toolCallId, ApprovalDecision decision) {
+        return applyDecision(null, toolCallId, decision);
+    }
+
+    @Override
+    public DecisionStatus submitDecisionForConversationWithStatus(
+            String conversationId,
+            String toolCallId,
+            ApprovalDecision decision
+    ) {
         if (conversationId == null || conversationId.isBlank()) {
-            return false;
+            return DecisionStatus.NOT_FOUND;
         }
         return applyDecision(conversationId.trim(), toolCallId, decision);
     }
@@ -222,8 +252,9 @@ class WebApprovalPrompter implements ApprovalPrompter, WebApprovalService {
         resolveWaiterFromDatabase(toolCallId.trim());
     }
 
-    private boolean applyDecision(String requiredConversationId, String toolCallId, ApprovalDecision decision) {
-        if (toolCallId == null || toolCallId.isBlank()) return false;
+    private DecisionStatus applyDecision(String requiredConversationId, String toolCallId, ApprovalDecision decision) {
+        if (toolCallId == null || toolCallId.isBlank()) return DecisionStatus.NOT_FOUND;
+        String trimmedId = toolCallId.trim();
         ApprovalDecision effective = decision != null ? decision : ApprovalDecision.deny("Empty operator decision.");
         Instant now = Instant.now();
         expireStalePending(now);
@@ -236,7 +267,7 @@ class WebApprovalPrompter implements ApprovalPrompter, WebApprovalService {
                 effective.allowForSession(),
                 effective.abortTurn(),
                 Timestamp.from(now),
-                toolCallId.trim(),
+                trimmedId,
                 Timestamp.from(now)
         )
                 : this.jdbcTemplate.update(
@@ -246,19 +277,45 @@ class WebApprovalPrompter implements ApprovalPrompter, WebApprovalService {
                 effective.allowForSession(),
                 effective.abortTurn(),
                 Timestamp.from(now),
-                toolCallId.trim(),
+                trimmedId,
                 requiredConversationId,
                 Timestamp.from(now)
         );
         if (updated == 0) {
-            return false;
+            return classifyMissingOrResolved(requiredConversationId, trimmedId, now);
         }
-        CompletableFuture<ApprovalDecision> local = this.localWaiters.remove(toolCallId.trim());
+        CompletableFuture<ApprovalDecision> local = this.localWaiters.remove(trimmedId);
         if (local != null) {
             local.complete(effective);
         }
-        publishDecisionSignal(toolCallId.trim());
-        return true;
+        publishDecisionSignal(trimmedId);
+        return DecisionStatus.APPLIED;
+    }
+
+    private DecisionStatus classifyMissingOrResolved(String requiredConversationId, String toolCallId, Instant now) {
+        List<DecisionStatus> matches = requiredConversationId == null
+                ? this.jdbcTemplate.query(
+                SELECT_STATUS_SQL,
+                (rs, rowNum) -> mapExistingStatus(rs.getString("status"), rs.getTimestamp("expires_at"), now),
+                toolCallId
+        )
+                : this.jdbcTemplate.query(
+                SELECT_STATUS_BY_CONV_SQL,
+                (rs, rowNum) -> mapExistingStatus(rs.getString("status"), rs.getTimestamp("expires_at"), now),
+                toolCallId,
+                requiredConversationId
+        );
+        return matches.isEmpty() ? DecisionStatus.NOT_FOUND : matches.getFirst();
+    }
+
+    private static DecisionStatus mapExistingStatus(String status, Timestamp expiresAt, Instant now) {
+        if (STATUS_TIMED_OUT.equals(status)) {
+            return DecisionStatus.EXPIRED;
+        }
+        if (STATUS_PENDING.equals(status) && expiresAt != null && expiresAt.toInstant().isBefore(now)) {
+            return DecisionStatus.EXPIRED;
+        }
+        return DecisionStatus.ALREADY_RESOLVED;
     }
 
     private void pollActiveWaiters() {
@@ -279,8 +336,11 @@ class WebApprovalPrompter implements ApprovalPrompter, WebApprovalService {
                     if (STATUS_PENDING.equals(status)) return null;
                     boolean approved = STATUS_APPROVED_ONCE.equals(status) || STATUS_APPROVED_SESSION.equals(status);
                     boolean allowSession = rs.getBoolean("allow_for_session");
-                    boolean abortTurn = rs.getBoolean("abort_turn");
+                    boolean abortTurn = !STATUS_TIMED_OUT.equals(status) && rs.getBoolean("abort_turn");
                     String reason = rs.getString("reason");
+                    if (STATUS_TIMED_OUT.equals(status) && (reason == null || reason.isBlank())) {
+                        reason = TIMEOUT_REASON;
+                    }
                     return ApprovalDecision.builder()
                             .approved(approved)
                             .allowForSession(allowSession)

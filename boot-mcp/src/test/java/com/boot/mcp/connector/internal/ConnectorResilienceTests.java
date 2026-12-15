@@ -1,20 +1,19 @@
 package com.boot.mcp.connector.internal;
 
 import com.boot.mcp.connector.api.ConnectorProperties;
-import com.boot.mcp.connector.api.DiagnosticContracts.DiagnosticReport;
-import com.boot.mcp.connector.api.DiagnosticContracts.ProbeItem;
+import com.boot.mcp.shared.api.CalculationSupport.CalculationResult;
 import org.junit.jupiter.api.Test;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.data.redis.core.ValueOperations;
 import org.springframework.data.redis.core.script.RedisScript;
 
 import java.time.Duration;
+import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
@@ -46,12 +45,12 @@ class ConnectorResilienceTests {
         );
         SlidingWindowRateLimiter limiter = new SlidingWindowRateLimiter(props);
 
-        assertThat(limiter.tryAcquire("callerA:diag")).isTrue();
-        assertThat(limiter.tryAcquire("callerA:diag")).isTrue();
-        assertThat(limiter.tryAcquire("callerA:diag")).isFalse();
+        assertThat(limiter.tryAcquire("callerA:weather")).isTrue();
+        assertThat(limiter.tryAcquire("callerA:weather")).isTrue();
+        assertThat(limiter.tryAcquire("callerA:weather")).isFalse();
 
-        assertThat(limiter.tryAcquire("callerB:diag")).isTrue();
-        assertThat(limiter.tryAcquire("callerC:diag")).isTrue();
+        assertThat(limiter.tryAcquire("callerB:weather")).isTrue();
+        assertThat(limiter.tryAcquire("callerC:weather")).isTrue();
     }
 
     @Test
@@ -61,27 +60,23 @@ class ConnectorResilienceTests {
         ConnectorProperties props = new ConnectorProperties(
                 Duration.ofSeconds(45), 100, 3, Duration.ofSeconds(60), 100, "redis"
         );
-        when(redis.execute(any(RedisScript.class), eq(List.of("boot:mcp:ratelimit:boot-ai:diag")),
+        when(redis.execute(any(RedisScript.class), eq(List.of("boot:mcp:ratelimit:boot-ai:calc")),
                 any(), any(), eq("3"), eq("60000"), any()))
                 .thenReturn(1L, 0L);
 
         SlidingWindowRateLimiter redisLimiter = new SlidingWindowRateLimiter(props, redis);
-        assertThat(redisLimiter.tryAcquire("boot-ai:diag")).isTrue();
-        assertThat(redisLimiter.tryAcquire("boot-ai:diag")).isFalse();
+        assertThat(redisLimiter.tryAcquire("boot-ai:calc")).isTrue();
+        assertThat(redisLimiter.tryAcquire("boot-ai:calc")).isFalse();
 
         ValueOperations<String, String> ops = mock(ValueOperations.class);
         when(redis.opsForValue()).thenReturn(ops);
-        TtlCache<String, DiagnosticReport> redisCache = new TtlCache<>(Duration.ofSeconds(45), 100, redis);
-        DiagnosticReport report = DiagnosticReport.builder()
-                .scope("all")
-                .callerSubject("boot-ai")
-                .runtimeThreadType("virtual-thread")
-                .probes(List.of(ProbeItem.builder()
-                        .probeName("jvm")
-                        .status("OK")
-                        .details(Map.of("threads", 8))
-                        .durationMs(5)
-                        .build()))
+        TtlCache<String, CalculationResult> redisCache = new TtlCache<>(Duration.ofSeconds(45), 100, redis);
+        CalculationResult result = CalculationResult.builder()
+                .expression("2 + 3 * 4")
+                .result(14.0)
+                .formattedResult("14")
+                .precision(4)
+                .computedAt(Instant.parse("2026-12-15T18:00:00Z"))
                 .build();
 
         Map<String, String> stored = new java.util.HashMap<>();
@@ -89,10 +84,10 @@ class ConnectorResilienceTests {
             stored.put(inv.getArgument(0), inv.getArgument(1));
             return null;
         }).when(ops).set(any(), any(), eq(Duration.ofSeconds(45)));
-        when(ops.get("boot:mcp:cache:diag:default:all")).thenAnswer(inv -> stored.get("boot:mcp:cache:diag:default:all"));
+        when(ops.get("boot:mcp:cache:calc:default:sum")).thenAnswer(inv -> stored.get("boot:mcp:cache:calc:default:sum"));
 
-        redisCache.put("diag:default:all", report);
-        verify(ops).set(eq("boot:mcp:cache:diag:default:all"), any(), eq(Duration.ofSeconds(45)));
-        assertThat(redisCache.get("diag:default:all")).contains(report);
+        redisCache.put("calc:default:sum", result);
+        verify(ops).set(eq("boot:mcp:cache:calc:default:sum"), any(), eq(Duration.ofSeconds(45)));
+        assertThat(redisCache.get("calc:default:sum")).contains(result);
     }
 }

@@ -60,12 +60,27 @@ local_services:
       SERVER_PORT: "8080"
       MCP_SERVER_URL: "http://localhost:8081"
       OAUTH2_TOKEN_URI: "http://localhost:9000/oauth2/token"
+      CHAT_KEY: ""
 
-  # 5. Boot UI (React + shadcn/ui Control Plane)
-  - name: boot-ui
-    display_name: "Boot UI Web Console"
+  # 5. Boot UI - Chat Application (Port 3000)
+  - name: boot-ui-chat
+    display_name: "Boot UI Chat Console"
     directory: "boot-ui"
-    exec_start: "npm run dev -- --host 127.0.0.1 --port 5173"
+    exec_start: "npm run dev:chat -- --host 127.0.0.1"
+    port: 3000
+    health_url: "http://127.0.0.1:3000/"
+    startup_timeout: 120
+    env:
+      VITE_AUTH_URL: "http://localhost:9000"
+      VITE_AI_URL: "http://localhost:8080"
+      VITE_MCP_URL: "http://localhost:8081"
+      VITE_ANALYTICS_URL: "http://localhost:8082"
+
+  # 6. Boot UI - Query Analytics & Operator Console (Port 5173)
+  - name: boot-ui-query
+    display_name: "Boot UI Query & Operator Console"
+    directory: "boot-ui"
+    exec_start: "npm run dev:query -- --host 127.0.0.1"
     port: 5173
     health_url: "http://127.0.0.1:5173/"
     startup_timeout: 120
@@ -77,7 +92,8 @@ local_services:
       VITE_ANALYTICS_URL: "http://localhost:8082"
 
 endpoints:
-  - "Boot UI Console (Vite Dev):  http://localhost:5173"
+  - "Boot UI Chat App (Port 3000):        http://localhost:3000"
+  - "Boot UI Query Console (Port 5173):  http://localhost:5173"
   - "Boot AI Web Chat & API:      http://localhost:8080"
   - "Boot Authorization (OAuth2): http://localhost:9000/.well-known/openid-configuration"
   - "Boot MCP Server Endpoint:    http://localhost:8081/mcp"

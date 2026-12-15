@@ -4,10 +4,14 @@
   "version": "0.0.0",
   "type": "module",
   "scripts": {
-    "dev": "vite",
+    "dev": "node scripts/dev-dual.mjs",
+    "dev:chat": "vite --mode chat",
+    "dev:query": "vite --mode query",
     "build": "tsc -b && vite build",
     "lint": "oxlint",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "preview:chat": "vite preview --port 3000 --mode chat",
+    "preview:query": "vite preview --port 5173 --mode query"
   },
   "dependencies": {
     "@tailwindcss/vite": "^4.3.5",

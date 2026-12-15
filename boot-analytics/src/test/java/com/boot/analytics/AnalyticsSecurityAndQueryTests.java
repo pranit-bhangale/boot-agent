@@ -126,7 +126,7 @@ class AnalyticsSecurityAndQueryTests {
                 .andExpect(jsonPath("$.totalTokens").value(52));
 
         mockMvc.perform(get("/"))
-                .andExpect(status().isOk());
+                .andExpect(status().isUnauthorized());
 
         mockMvc.perform(get("/api/v1/analytics/stream"))
                 .andExpect(status().isUnauthorized());
@@ -189,7 +189,7 @@ class AnalyticsSecurityAndQueryTests {
                         .totalTokens(60)
                         .guardrailChecks(2)
                         .hitlMode("STRICT")
-                        .toolsCalled(List.of("system-diagnostics"))
+                        .toolsCalled(List.of("weather-forecast"))
                         .userPrompt("Check disk health")
                         .finalResponse("Disk health is OK")
                         .spans(List.of(SpanView.builder()
@@ -226,7 +226,7 @@ class AnalyticsSecurityAndQueryTests {
                 .andExpect(jsonPath("$.totalCount").value(1))
                 .andExpect(jsonPath("$.limit").value(25))
                 .andExpect(jsonPath("$.logs[0].traceId").value("trace-99"))
-                .andExpect(jsonPath("$.logs[0].toolsCalled[0]").value("system-diagnostics"))
+                .andExpect(jsonPath("$.logs[0].toolsCalled[0]").value("weather-forecast"))
                 .andExpect(jsonPath("$.logs[0].spans[0].spanType").value("CHAT_TURN"));
 
         when(storage.queryLogs(argThat((LogsQueryRequest req) ->
@@ -270,10 +270,10 @@ class AnalyticsSecurityAndQueryTests {
                                 .parentSpanId("span-1")
                                 .conversationId("conv-logs-1")
                                 .spanType("TOOL_EXECUTION")
-                                .name("system-diagnostics")
+                                .name("weather-forecast")
                                 .status("COMPLETED")
                                 .durationMs(45)
-                                .attributesJson("{\"tool\":\"system-diagnostics\"}")
+                                .attributesJson("{\"tool\":\"weather-forecast\"}")
                                 .build()))
                         .build());
 
@@ -289,6 +289,6 @@ class AnalyticsSecurityAndQueryTests {
                                 new SimpleGrantedAuthority("ROLE_ADMIN"))))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.totalCount").value(1))
-                .andExpect(jsonPath("$.spans[0].name").value("system-diagnostics"));
+                .andExpect(jsonPath("$.spans[0].name").value("weather-forecast"));
     }
 }

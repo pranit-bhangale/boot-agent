@@ -94,8 +94,8 @@ class PublicChatWebSecurityTests {
         var future = approvalPrompter.promptAsync(ToolCallApprovalRequest.builder()
                 .toolCallId("call-persisted-1")
                 .conversationId(convA)
-                .toolName("invoke-connector")
-                .argumentsJson("{\"connectorId\":\"echo\"}")
+                .toolName("calculate")
+                .argumentsJson("{\"expression\":\"6*7\"}")
                 .riskTier("EXECUTION")
                 .source("boot-mcp")
                 .createdAt(Instant.now())
@@ -105,7 +105,11 @@ class PublicChatWebSecurityTests {
         mockMvc.perform(get("/api/v1/chat/session/" + convA + "/approvals"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$[0].toolCallId").value("call-persisted-1"))
-                .andExpect(jsonPath("$[0].conversationId").value(convA));
+                .andExpect(jsonPath("$[0].conversationId").value(convA))
+                .andExpect(jsonPath("$[0].promptMessage").value("Do you want to execute the tool 'calculate'?"))
+                .andExpect(jsonPath("$[0].riskTier").doesNotExist())
+                .andExpect(jsonPath("$[0].source").doesNotExist())
+                .andExpect(jsonPath("$[0].argumentsJson").doesNotExist());
 
         // Another conversation cannot see or resolve convA's approval
         mockMvc.perform(get("/api/v1/chat/session/" + convB + "/approvals"))
@@ -126,11 +130,34 @@ class PublicChatWebSecurityTests {
 
         assertThat(future.join().approved()).isTrue();
         assertThat(webApprovalService.listPending()).isEmpty();
+
+        // Resubmitting an already-resolved approval returns 409 Conflict
+        mockMvc.perform(post("/api/v1/chat/session/" + convA + "/approvals/call-persisted-1")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"action\":\"ALLOW_ONCE\"}"))
+                .andExpect(status().isConflict());
+
+        // Expired pending approval returns 410 Gone
+        approvalPrompter.promptAsync(ToolCallApprovalRequest.builder()
+                .toolCallId("call-expired-1")
+                .conversationId(convA)
+                .toolName("calculate")
+                .argumentsJson("{\"expression\":\"6*7\"}")
+                .riskTier("EXECUTION")
+                .source("boot-mcp")
+                .createdAt(Instant.now().minusSeconds(120))
+                .expiresAt(Instant.now().minusSeconds(5))
+                .build());
+
+        mockMvc.perform(post("/api/v1/chat/session/" + convA + "/approvals/call-expired-1")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"action\":\"ALLOW_ONCE\"}"))
+                .andExpect(status().isGone());
     }
 
     @Test
     void adminEndpointsRequireAdminRoleAndAiAdminScopesWhileHealthIsPublic() throws Exception {
-        mockMvc.perform(get("/"))
+        mockMvc.perform(get("/actuator/info"))
                 .andExpect(status().isOk());
 
         mockMvc.perform(get("/actuator/health"))
@@ -175,5 +202,14 @@ class PublicChatWebSecurityTests {
                                 new SimpleGrantedAuthority("SCOPE_ai-admin:execute"))))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.mode").value("RISK_BASED"));
+
+        mockMvc.perform(get("/api/v1/admin/auth/status")
+                        .with(jwt().authorities(
+                                new SimpleGrantedAuthority("ROLE_ADMIN"),
+                                new SimpleGrantedAuthority("SCOPE_ai-admin:read"))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.scopes").doesNotExist())
+                .andExpect(jsonPath("$.registrationId").doesNotExist())
+                .andExpect(jsonPath("$.principalName").doesNotExist());
     }
 }

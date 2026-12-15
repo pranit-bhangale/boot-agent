@@ -50,9 +50,6 @@ import java.util.*;
 class AnalyticsSecurityConfiguration {
 
     private static final String[] URLS = {
-            "/",
-            "/index.html",
-            "/favicon.ico",
             "/actuator/health/**",
             "/actuator/info",
     };

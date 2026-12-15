@@ -2,8 +2,8 @@ package com.boot.agent.mcp.internal;
 
 import com.boot.agent.hitl.api.ApprovalDecision;
 import com.boot.agent.hitl.api.HitlProperties.ApprovalMode;
+import com.boot.agent.hitl.api.PublicApprovalPrompt;
 import com.boot.agent.hitl.api.ToolApprovalPolicy;
-import com.boot.agent.hitl.api.ToolCallApprovalRequest;
 import com.boot.agent.hitl.api.WebApprovalService;
 import com.boot.agent.mcp.api.McpCatalogService;
 import com.boot.agent.mcp.api.McpCatalogService.McpPromptEntry;
@@ -50,8 +50,13 @@ class McpAdminController {
     private final ObjectProvider<WebApprovalService> webApprovalService;
 
     @GetMapping("/auth/status")
-    ResponseEntity<TokenStatus> authStatus() {
-        return ResponseEntity.ok(this.tokenProvider.getTokenStatus(this.securityProperties.mcpRegistrationId()));
+    ResponseEntity<AuthOverview> authStatus() {
+        TokenStatus status = this.tokenProvider.getTokenStatus(this.securityProperties.mcpRegistrationId());
+        return ResponseEntity.ok(AuthOverview.builder()
+                .active(status.active())
+                .expiresAt(status.expiresAt())
+                .detail(status.active() ? "Connected" : "Unavailable")
+                .build());
     }
 
     @GetMapping("/mcp/servers")
@@ -97,9 +102,10 @@ class McpAdminController {
     }
 
     @GetMapping("/hitl/pending")
-    ResponseEntity<List<ToolCallApprovalRequest>> pendingApprovals() {
+    ResponseEntity<List<PublicApprovalPrompt>> pendingApprovals() {
         WebApprovalService service = this.webApprovalService.getIfAvailable();
-        return ResponseEntity.ok(service != null ? service.listPending() : List.of());
+        if (service == null) return ResponseEntity.ok(List.of());
+        return ResponseEntity.ok(service.listPending().stream().map(PublicApprovalPrompt::from).toList());
     }
 
     @PreAuthorize("hasRole('ADMIN') and hasAuthority('SCOPE_ai-admin:execute')")
@@ -118,15 +124,29 @@ class McpAdminController {
             case DENY -> ApprovalDecision.deny(payload.reason());
             case ABORT -> ApprovalDecision.abort(payload.reason());
         };
-        boolean applied = service.submitDecision(toolCallId, decision);
-        if (!applied) {
-            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Pending toolCallId not found.");
+        WebApprovalService.DecisionStatus status = service.submitDecisionWithStatus(toolCallId, decision);
+        switch (status) {
+            case APPLIED -> {
+                return ResponseEntity.ok(DecisionResult.builder()
+                        .toolCallId(toolCallId)
+                        .action(payload.action())
+                        .applied(true)
+                        .build());
+            }
+            case EXPIRED -> throw new ResponseStatusException(
+                    HttpStatus.GONE,
+                    "Approval request timed out; tool was not executed."
+            );
+            case ALREADY_RESOLVED -> throw new ResponseStatusException(
+                    HttpStatus.CONFLICT,
+                    "Approval request has already been resolved."
+            );
+            case NOT_FOUND -> throw new ResponseStatusException(
+                    HttpStatus.NOT_FOUND,
+                    "Pending toolCallId not found."
+            );
         }
-        return ResponseEntity.ok(DecisionResult.builder()
-                .toolCallId(toolCallId)
-                .action(payload.action())
-                .applied(true)
-                .build());
+        throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Pending toolCallId not found.");
     }
 
     private PolicyView currentPolicyView(String conversationId) {
@@ -153,5 +173,9 @@ class McpAdminController {
 
     @Builder
     record PolicyView(ApprovalMode mode, Set<String> sessionAllowlist) {
+    }
+
+    @Builder
+    record AuthOverview(boolean active, java.time.Instant expiresAt, String detail) {
     }
 }

@@ -249,7 +249,6 @@ class TraceAspect {
         Map<String, Object> attrs = new LinkedHashMap<>();
         attrs.put("toolCallId", callKey);
         attrs.put("toolName", toolName);
-        attrs.put("mode", this.approvalPolicy.currentMode().name());
         SpanFrame frame = TraceContextHolder.pushSpan(SpanType.HITL_DECISION, "hitl-%s".formatted(toolName), attrs);
         try {
             Object result = pjp.proceed();
