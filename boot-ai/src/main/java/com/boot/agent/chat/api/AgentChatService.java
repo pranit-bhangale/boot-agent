@@ -27,9 +27,7 @@ public interface AgentChatService {
     boolean submitApprovalDecision(String conversationId, String toolCallId, ApprovalDecision decision);
 
     default WebApprovalService.DecisionStatus submitApprovalDecisionWithStatus(
-            String conversationId,
-            String toolCallId,
-            ApprovalDecision decision
+            String conversationId, String toolCallId, ApprovalDecision decision
     ) {
         return submitApprovalDecision(conversationId, toolCallId, decision)
                 ? WebApprovalService.DecisionStatus.APPLIED

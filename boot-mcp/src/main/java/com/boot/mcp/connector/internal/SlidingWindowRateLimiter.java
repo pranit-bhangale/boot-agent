@@ -8,12 +8,7 @@ import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.data.redis.core.script.DefaultRedisScript;
 import org.springframework.stereotype.Component;
 
-import java.util.Arrays;
-import java.util.Collections;
-import java.util.LinkedHashMap;
-import java.util.List;
-import java.util.Map;
-import java.util.UUID;
+import java.util.*;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicReference;
 
@@ -55,8 +50,7 @@ class SlidingWindowRateLimiter {
 
     @Autowired
     SlidingWindowRateLimiter(
-            ConnectorProperties properties,
-            ObjectProvider<StringRedisTemplate> redisTemplateProvider
+            ConnectorProperties properties, ObjectProvider<StringRedisTemplate> redisTemplateProvider
     ) {
         this(properties, redisTemplateProvider != null ? redisTemplateProvider.getIfAvailable() : null);
     }
@@ -114,20 +108,14 @@ class SlidingWindowRateLimiter {
 
     private AtomicReference<WindowState> resolveBucket(String key, long now, long windowMs) {
         AtomicReference<WindowState> existing = this.buckets.get().get(key);
-        if (existing != null) {
-            return existing;
-        }
+        if (existing != null) return existing;
         int maxBuckets = Math.max(1, this.properties.rateLimitMaxBuckets());
         long cutoff = now - windowMs;
         Map<String, AtomicReference<WindowState>> updated = this.buckets.updateAndGet(current -> {
-            if (current.containsKey(key)) {
-                return current;
-            }
+            if (current.containsKey(key)) return current;
             LinkedHashMap<String, AtomicReference<WindowState>> next = new LinkedHashMap<>(current.size() + 1);
             for (Map.Entry<String, AtomicReference<WindowState>> entry : current.entrySet()) {
-                if (!entry.getValue().get().isExpired(cutoff)) {
-                    next.put(entry.getKey(), entry.getValue());
-                }
+                if (!entry.getValue().get().isExpired(cutoff)) next.put(entry.getKey(), entry.getValue());
             }
             while (next.size() >= maxBuckets) {
                 var it = next.entrySet().iterator();
@@ -153,9 +141,7 @@ class SlidingWindowRateLimiter {
             while (start < this.timestamps.length && this.timestamps[start] < cutoff) {
                 start++;
             }
-            if (start == 0) {
-                return this;
-            }
+            if (start == 0) return this;
             return WindowState.builder()
                     .timestamps(Arrays.copyOfRange(this.timestamps, start, this.timestamps.length))
                     .build();

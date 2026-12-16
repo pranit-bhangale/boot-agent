@@ -64,9 +64,7 @@ class McpServerSecurityConfiguration {
             String azp = jwt.getClaimAsString("azp");
             String clientId = jwt.getClaimAsString("client_id");
             String effective = (azp != null && !azp.isBlank()) ? azp : clientId;
-            if (effective != null && allowed.contains(effective)) {
-                return OAuth2TokenValidatorResult.success();
-            }
+            if (effective != null && allowed.contains(effective)) return OAuth2TokenValidatorResult.success();
             return OAuth2TokenValidatorResult.failure(new OAuth2Error(
                     OAuth2ErrorCodes.INVALID_TOKEN,
                     "JWT client_id/azp is not in boot.mcp.security.allowed-client-ids",
@@ -122,7 +120,6 @@ class McpServerSecurityConfiguration {
         JwtGrantedAuthoritiesConverter scopesConverter = new JwtGrantedAuthoritiesConverter();
         scopesConverter.setAuthorityPrefix("SCOPE_");
         scopesConverter.setAuthoritiesClaimName("scope");
-
         JwtAuthenticationConverter converter = new JwtAuthenticationConverter();
         converter.setJwtGrantedAuthoritiesConverter(jwt -> {
             Collection<GrantedAuthority> scopeAuthorities = scopesConverter.convert(jwt);

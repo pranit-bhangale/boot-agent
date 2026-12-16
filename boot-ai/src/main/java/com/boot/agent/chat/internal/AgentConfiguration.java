@@ -49,9 +49,7 @@ class AgentConfiguration {
     @Bean
     @ConditionalOnMissingBean
     SessionRepository sessionRepository(
-            JdbcTemplate jdbcTemplate,
-            TransactionTemplate transactionTemplate,
-            ChatProperties chatProperties
+            JdbcTemplate jdbcTemplate, TransactionTemplate transactionTemplate, ChatProperties chatProperties
     ) {
         return new PostgresSessionRepository(jdbcTemplate, transactionTemplate, chatProperties.maxSessions());
     }

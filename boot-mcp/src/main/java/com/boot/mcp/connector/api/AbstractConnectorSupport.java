@@ -28,9 +28,7 @@ public abstract class AbstractConnectorSupport {
     }
 
     protected final <T> void validateInput(String connectorId, T input) {
-        if (input == null || this.validator == null) {
-            return;
-        }
+        if (input == null || this.validator == null) return;
         Set<ConstraintViolation<T>> violations = this.validator.validate(input);
         if (!violations.isEmpty()) {
             String details = violations.stream()

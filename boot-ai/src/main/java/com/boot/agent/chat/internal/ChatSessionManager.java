@@ -105,14 +105,10 @@ class ChatSessionManager {
     private void maybeSweepExpiredAndExcess(Instant now) {
         Instant previous = this.lastSweep.get();
         if (now.isBefore(previous.plus(SWEEP_INTERVAL))
-                || !this.lastSweep.compareAndSet(previous, now)) {
-            return;
-        }
+                || !this.lastSweep.compareAndSet(previous, now)) return;
         this.jdbcTemplate.update(DELETE_EXPIRED_SQL, Timestamp.from(now));
         Integer total = this.jdbcTemplate.queryForObject("SELECT COUNT(*) FROM agent_chat_sessions", Integer.class);
         int max = this.properties.maxSessions();
-        if (total != null && total > max) {
-            this.jdbcTemplate.update(EVICT_EXCESS_SQL, total - max);
-        }
+        if (total != null && total > max) this.jdbcTemplate.update(EVICT_EXCESS_SQL, total - max);
     }
 }

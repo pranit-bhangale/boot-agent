@@ -53,11 +53,18 @@ class ConfiguredClientCatalog implements ClientCatalogPort {
         this.jdbcOperations = jdbcOperations;
     }
 
+    private static RegisteredClientDescriptor mapDescriptor(ResultSet rs, int rowNum) throws SQLException {
+        return RegisteredClientDescriptor.builder()
+                .clientId(rs.getString("client_id"))
+                .tenantId(rs.getString("tenant_id"))
+                .audiences(List.copyOf(StringUtils.commaDelimitedListToSet(rs.getString("audiences"))))
+                .roles(List.copyOf(StringUtils.commaDelimitedListToSet(rs.getString("roles"))))
+                .build();
+    }
+
     @Override
     public Optional<RegisteredClientDescriptor> findByClientId(String clientId) {
-        if (clientId == null || clientId.isBlank()) {
-            return Optional.empty();
-        }
+        if (clientId == null || clientId.isBlank()) return Optional.empty();
         List<RegisteredClientDescriptor> results = this.jdbcOperations.query(
                 SELECT_POLICY_SQL,
                 ConfiguredClientCatalog::mapDescriptor,
@@ -80,14 +87,5 @@ class ConfiguredClientCatalog implements ClientCatalogPort {
         if (updated == 0) {
             this.jdbcOperations.update(INSERT_CLIENT_POLICY_SQL, clientId, spec.tenantId(), audiences, roles);
         }
-    }
-
-    private static RegisteredClientDescriptor mapDescriptor(ResultSet rs, int rowNum) throws SQLException {
-        return RegisteredClientDescriptor.builder()
-                .clientId(rs.getString("client_id"))
-                .tenantId(rs.getString("tenant_id"))
-                .audiences(List.copyOf(StringUtils.commaDelimitedListToSet(rs.getString("audiences"))))
-                .roles(List.copyOf(StringUtils.commaDelimitedListToSet(rs.getString("roles"))))
-                .build();
     }
 }

@@ -1,10 +1,6 @@
 package com.boot.mcp.connector.internal;
 
-import com.boot.mcp.connector.api.CapabilityConnector;
-import com.boot.mcp.connector.api.ConnectorMetadata;
-import com.boot.mcp.connector.api.ConnectorRegistry;
-import com.boot.mcp.connector.api.PromptConnector;
-import com.boot.mcp.connector.api.ResourceConnector;
+import com.boot.mcp.connector.api.*;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.stereotype.Component;
 
@@ -29,11 +25,14 @@ class DefaultConnectorRegistry implements ConnectorRegistry {
             ObjectProvider<List<ResourceConnector<?, ?>>> resourceListProvider,
             ObjectProvider<List<PromptConnector<?>>> promptListProvider
     ) {
-        this.capabilities = capabilityListProvider.getIfAvailable(List::of).stream()
+        this.capabilities = capabilityListProvider.getIfAvailable(List::of)
+                .stream()
                 .collect(Collectors.toUnmodifiableMap(c -> c.metadata().id(), Function.identity()));
-        this.resources = resourceListProvider.getIfAvailable(List::of).stream()
+        this.resources = resourceListProvider.getIfAvailable(List::of)
+                .stream()
                 .collect(Collectors.toUnmodifiableMap(ResourceConnector::id, Function.identity()));
-        this.prompts = promptListProvider.getIfAvailable(List::of).stream()
+        this.prompts = promptListProvider.getIfAvailable(List::of)
+                .stream()
                 .collect(Collectors.toUnmodifiableMap(PromptConnector::id, Function.identity()));
     }
 
@@ -48,12 +47,9 @@ class DefaultConnectorRegistry implements ConnectorRegistry {
             String id, Class<REQ> reqType, Class<RES> resType
     ) {
         CapabilityConnector<?, ?> found = this.capabilities.get(id);
-        if (found == null) {
-            return Optional.empty();
-        }
-        if (!found.requestType().equals(reqType) || !resType.isAssignableFrom(found.responseType())) {
-            return Optional.empty();
-        }
+        if (found == null) return Optional.empty();
+        if (!found.requestType().equals(reqType)
+                || !resType.isAssignableFrom(found.responseType())) return Optional.empty();
         return Optional.of((CapabilityConnector<REQ, RES>) found);
     }
 
@@ -63,12 +59,9 @@ class DefaultConnectorRegistry implements ConnectorRegistry {
             String id, Class<Q> queryType, Class<R> responseType
     ) {
         ResourceConnector<?, ?> found = this.resources.get(id);
-        if (found == null) {
-            return Optional.empty();
-        }
-        if (!found.queryType().equals(queryType) || !responseType.isAssignableFrom(found.responseType())) {
-            return Optional.empty();
-        }
+        if (found == null) return Optional.empty();
+        if (!found.queryType().equals(queryType)
+                || !responseType.isAssignableFrom(found.responseType())) return Optional.empty();
         return Optional.of((ResourceConnector<Q, R>) found);
     }
 
@@ -76,9 +69,7 @@ class DefaultConnectorRegistry implements ConnectorRegistry {
     @SuppressWarnings("unchecked")
     public <ARGS> Optional<PromptConnector<ARGS>> findPrompt(String id, Class<ARGS> argType) {
         PromptConnector<?> found = this.prompts.get(id);
-        if (found == null || !found.argumentType().equals(argType)) {
-            return Optional.empty();
-        }
+        if (found == null || !found.argumentType().equals(argType)) return Optional.empty();
         return Optional.of((PromptConnector<ARGS>) found);
     }
 
@@ -99,11 +90,17 @@ class DefaultConnectorRegistry implements ConnectorRegistry {
 
     @Override
     public List<ConnectorMetadata> listResources() {
-        return this.resources.values().stream().map(ResourceConnector::metadata).toList();
+        return this.resources.values()
+                .stream()
+                .map(ResourceConnector::metadata)
+                .toList();
     }
 
     @Override
     public List<ConnectorMetadata> listPrompts() {
-        return this.prompts.values().stream().map(PromptConnector::metadata).toList();
+        return this.prompts.values()
+                .stream()
+                .map(PromptConnector::metadata)
+                .toList();
     }
 }

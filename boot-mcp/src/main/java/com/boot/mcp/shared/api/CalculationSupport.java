@@ -156,11 +156,6 @@ public final class CalculationSupport {
             nextChar();
         }
 
-        private void nextChar() {
-            this.pos++;
-            this.ch = this.pos < this.input.length() ? this.input.charAt(this.pos) : -1;
-        }
-
         private static double resolveConstant(String name) {
             return switch (name) {
                 case "pi" -> Math.PI;
@@ -196,6 +191,11 @@ public final class CalculationSupport {
         private static double requireTwo(String name, List<Double> args, java.util.function.DoubleBinaryOperator fn) {
             if (args.size() != 2) throw new IllegalArgumentException(name + " expects 2 arguments.");
             return fn.applyAsDouble(args.get(0), args.get(1));
+        }
+
+        private void nextChar() {
+            this.pos++;
+            this.ch = this.pos < this.input.length() ? this.input.charAt(this.pos) : -1;
         }
 
         private boolean eat(int charToEat) {
@@ -243,23 +243,18 @@ public final class CalculationSupport {
 
         private double parsePower() {
             double base = parseFactor();
-            if (eat('^')) {
-                return Math.pow(base, parsePower());
-            }
+            if (eat('^')) return Math.pow(base, parsePower());
             return base;
         }
 
         private double parseFactor() {
             if (eat('+')) return parseFactor();
             if (eat('-')) return -parseFactor();
-
             double x;
             int startPos = this.pos;
             if (eat('(')) {
                 x = parseExpression();
-                if (!eat(')')) {
-                    throw new IllegalArgumentException("Missing closing parenthesis.");
-                }
+                if (!eat(')')) throw new IllegalArgumentException("Missing closing parenthesis.");
             } else if ((this.ch >= '0' && this.ch <= '9') || this.ch == '.') {
                 while ((this.ch >= '0' && this.ch <= '9') || this.ch == '.') nextChar();
                 x = Double.parseDouble(this.input.substring(startPos, this.pos));
@@ -268,13 +263,10 @@ public final class CalculationSupport {
                 String ident = this.input.substring(startPos, this.pos).toLowerCase(Locale.ROOT);
                 if (eat('(')) {
                     List<Double> args = new ArrayList<>();
-                    args.add(parseExpression());
-                    while (eat(',')) {
+                    do {
                         args.add(parseExpression());
-                    }
-                    if (!eat(')')) {
-                        throw new IllegalArgumentException("Missing ')' after function " + ident);
-                    }
+                    } while (eat(','));
+                    if (!eat(')')) throw new IllegalArgumentException("Missing ')' after function " + ident);
                     x = applyFunction(ident, args);
                 } else {
                     x = resolveConstant(ident);

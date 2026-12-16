@@ -35,23 +35,23 @@ class OAuth2TokenService implements TokenProvider {
     private final ObjectProvider<OAuth2AuthorizedClientService> authorizedClientServiceProvider;
     private final ConcurrentHashMap<String, ReentrantLock> refreshLocks = new ConcurrentHashMap<>();
 
+    private static boolean isUsable(OAuth2AccessToken token) {
+        if (token == null) return false;
+        Instant expiresAt = token.getExpiresAt();
+        return expiresAt == null || Instant.now().plus(REFRESH_SKEW).isBefore(expiresAt);
+    }
+
     @Override
     public Optional<String> resolveBearerToken(String registrationId) {
         OAuth2AccessToken persisted = loadPersistedToken(registrationId);
-        if (isUsable(persisted)) {
-            return Optional.of(persisted.getTokenValue());
-        }
+        if (isUsable(persisted)) return Optional.of(persisted.getTokenValue());
         ReentrantLock lock = this.refreshLocks.computeIfAbsent(registrationId, ignored -> new ReentrantLock());
         lock.lock();
         try {
             OAuth2AccessToken rechecked = loadPersistedToken(registrationId);
-            if (isUsable(rechecked)) {
-                return Optional.of(rechecked.getTokenValue());
-            }
+            if (isUsable(rechecked)) return Optional.of(rechecked.getTokenValue());
             OAuth2AuthorizedClient client = authorizeFresh(registrationId);
-            if (client == null || client.getAccessToken() == null) {
-                return Optional.empty();
-            }
+            if (client == null) return Optional.empty();
             return Optional.of(client.getAccessToken().getTokenValue());
         } catch (Exception ex) {
             log.warn("[SECURITY] [OAUTH2-TOKEN-ERROR] registration={}, reason={}", registrationId, ex.getMessage());
@@ -66,12 +66,6 @@ class OAuth2TokenService implements TokenProvider {
         if (service == null) return null;
         OAuth2AuthorizedClient client = service.loadAuthorizedClient(registrationId, SERVICE_PRINCIPAL);
         return client != null ? client.getAccessToken() : null;
-    }
-
-    private static boolean isUsable(OAuth2AccessToken token) {
-        if (token == null) return false;
-        Instant expiresAt = token.getExpiresAt();
-        return expiresAt == null || Instant.now().plus(REFRESH_SKEW).isBefore(expiresAt);
     }
 
     private OAuth2AuthorizedClient authorizeFresh(String registrationId) {
@@ -96,7 +90,7 @@ class OAuth2TokenService implements TokenProvider {
                 );
             }
             OAuth2AuthorizedClient client = authorizeFresh(registrationId);
-            if (client == null || client.getAccessToken() == null) {
+            if (client == null) {
                 return new TokenStatus(
                         registrationId, false, SERVICE_PRINCIPAL, Set.of(), null,
                         "No active token returned by authorization server."

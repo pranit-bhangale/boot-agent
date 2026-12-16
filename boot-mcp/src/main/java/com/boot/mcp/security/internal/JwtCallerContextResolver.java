@@ -55,9 +55,7 @@ class JwtCallerContextResolver implements CallerContextResolver {
             Object rolesClaim = jwt.getClaims().get("roles");
             if (rolesClaim instanceof Collection<?> col) {
                 for (Object r : col) {
-                    if (r != null && !r.toString().isBlank()) {
-                        roles.add(normalizeRole(r.toString()));
-                    }
+                    if (r != null && !r.toString().isBlank()) roles.add(normalizeRole(r.toString()));
                 }
             }
         }

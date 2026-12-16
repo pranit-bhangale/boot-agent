@@ -33,12 +33,9 @@ class RegisteredClientConfiguration {
 
     @Bean
     RegisteredClientRepository registeredClientRepository(
-            JdbcOperations jdbcOperations,
-            AuthServerProperties properties,
-            PasswordEncoder passwordEncoder,
-            RegisteredClientMapper mapper,
-            ConfiguredClientCatalog clientCatalog,
-            List<ClientPolicyValidator> validators
+            JdbcOperations jdbcOperations, AuthServerProperties properties,
+            PasswordEncoder passwordEncoder, RegisteredClientMapper mapper,
+            ConfiguredClientCatalog clientCatalog, List<ClientPolicyValidator> validators
     ) {
         if (properties.clients().isEmpty()) {
             throw new IllegalStateException("At least one OAuth2 client must be configured under boot.auth.clients");
@@ -46,14 +43,12 @@ class RegisteredClientConfiguration {
         properties.resourceServers().forEach((id, spec) -> clientCatalog.upsertResourceServer(id, spec.scopePrefix()));
         properties.clients().forEach((clientId, spec) ->
                 validators.forEach(validator -> validator.validate(clientId, spec, properties)));
-
         TokenSettings tokenSettings = TokenSettings.builder()
                 .accessTokenTimeToLive(properties.accessTokenTtl())
                 .build();
         ClientSettings clientSettings = ClientSettings.builder()
                 .requireAuthorizationConsent(false)
                 .build();
-
         JdbcRegisteredClientRepository repository = new JdbcRegisteredClientRepository(jdbcOperations);
         properties.clients().forEach((clientId, spec) -> {
             repository.save(mapper.map(clientId, spec, tokenSettings, clientSettings, passwordEncoder));
@@ -64,16 +59,14 @@ class RegisteredClientConfiguration {
 
     @Bean
     OAuth2AuthorizationService authorizationService(
-            JdbcOperations jdbcOperations,
-            RegisteredClientRepository registeredClientRepository
+            JdbcOperations jdbcOperations, RegisteredClientRepository registeredClientRepository
     ) {
         return new JdbcOAuth2AuthorizationService(jdbcOperations, registeredClientRepository);
     }
 
     @Bean
     OAuth2AuthorizationConsentService authorizationConsentService(
-            JdbcOperations jdbcOperations,
-            RegisteredClientRepository registeredClientRepository
+            JdbcOperations jdbcOperations, RegisteredClientRepository registeredClientRepository
     ) {
         return new JdbcOAuth2AuthorizationConsentService(jdbcOperations, registeredClientRepository);
     }

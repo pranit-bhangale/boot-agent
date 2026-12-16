@@ -26,9 +26,7 @@ class ConfigurableKeyProvider implements KeyProvider {
     @Override
     public RSAKey resolveSigningKey() {
         RSAKey existing = this.cachedKey.get();
-        if (existing != null) {
-            return existing;
-        }
+        if (existing != null) return existing;
         RSAKey loaded = loadKey();
         this.cachedKey.compareAndSet(null, loaded);
         return this.cachedKey.get();

@@ -30,9 +30,7 @@ class McpTokenCustomizer implements OAuth2TokenCustomizer<JwtEncodingContext> {
 
     @Override
     public void customize(JwtEncodingContext context) {
-        if (!OAuth2TokenType.ACCESS_TOKEN.equals(context.getTokenType())) {
-            return;
-        }
+        if (!OAuth2TokenType.ACCESS_TOKEN.equals(context.getTokenType())) return;
         String clientId = context.getRegisteredClient().getClientId();
         RegisteredClientDescriptor descriptor = this.clientCatalog.findByClientId(clientId)
                 .orElseThrow(() -> new OAuth2AuthenticationException(

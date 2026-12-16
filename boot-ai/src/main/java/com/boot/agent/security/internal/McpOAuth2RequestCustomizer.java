@@ -26,9 +26,7 @@ class McpOAuth2RequestCustomizer implements McpSyncHttpClientRequestCustomizer {
 
     @Override
     public void customize(
-            HttpRequest.Builder builder,
-            String method, URI endpoint,
-            String body, McpTransportContext context
+            HttpRequest.Builder builder, String method, URI endpoint, String body, McpTransportContext context
     ) {
         Optional<String> token = this.tokenProvider.resolveBearerToken(this.properties.mcpRegistrationId());
         if (token.isPresent()) {

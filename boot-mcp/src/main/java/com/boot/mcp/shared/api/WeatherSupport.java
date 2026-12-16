@@ -1,11 +1,7 @@
 package com.boot.mcp.shared.api;
 
 import com.boot.mcp.shared.api.ConnectorException.ErrorCode;
-import jakarta.validation.constraints.Max;
-import jakarta.validation.constraints.Min;
-import jakarta.validation.constraints.NotBlank;
-import jakarta.validation.constraints.Pattern;
-import jakarta.validation.constraints.Size;
+import jakarta.validation.constraints.*;
 import lombok.Builder;
 import tools.jackson.databind.JsonNode;
 
@@ -76,9 +72,7 @@ public final class WeatherSupport {
 
     public static List<DailyForecast> parseDailyForecasts(JsonNode daily) {
         JsonNode dates = daily.path("time");
-        if (!dates.isArray() || dates.isEmpty()) {
-            return List.of();
-        }
+        if (!dates.isArray() || dates.isEmpty()) return List.of();
         JsonNode maxTemps = daily.path("temperature_2m_max");
         JsonNode minTemps = daily.path("temperature_2m_min");
         JsonNode precip = daily.path("precipitation_sum");

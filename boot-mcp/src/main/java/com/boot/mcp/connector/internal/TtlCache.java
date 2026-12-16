@@ -7,11 +7,7 @@ import org.springframework.data.redis.core.StringRedisTemplate;
 
 import java.time.Duration;
 import java.time.Instant;
-import java.util.Collections;
-import java.util.LinkedHashMap;
-import java.util.List;
-import java.util.Map;
-import java.util.Optional;
+import java.util.*;
 import java.util.concurrent.atomic.AtomicReference;
 
 /**
@@ -43,17 +39,18 @@ final class TtlCache<K, V> {
         this.redisTemplate = redisTemplate;
     }
 
+    private static boolean isAllowedType(String typeName) {
+        if (typeName == null || typeName.isBlank()) return false;
+        return ALLOWED_TYPE_PREFIXES.stream().anyMatch(typeName::startsWith);
+    }
+
     Optional<V> get(K key) {
-        if (this.redisTemplate != null) {
-            return getFromRedis(key);
-        }
+        if (this.redisTemplate != null) return getFromRedis(key);
         return getLocal(key);
     }
 
     void put(K key, V value) {
-        if (this.defaultTtl == null || this.defaultTtl.isZero() || this.defaultTtl.isNegative()) {
-            return;
-        }
+        if (this.defaultTtl == null || this.defaultTtl.isZero() || this.defaultTtl.isNegative()) return;
         if (this.redisTemplate != null) {
             putToRedis(key, value);
             return;
@@ -68,14 +65,10 @@ final class TtlCache<K, V> {
     @SuppressWarnings("unchecked")
     private Optional<V> getFromRedis(K key) {
         String raw = this.redisTemplate.opsForValue().get(KEY_PREFIX + key);
-        if (raw == null || raw.isBlank()) {
-            return Optional.empty();
-        }
+        if (raw == null || raw.isBlank()) return Optional.empty();
         try {
             CachedEnvelope envelope = JsonSupport.mapper().readValue(raw, CachedEnvelope.class);
-            if (envelope == null || !isAllowedType(envelope.typeName())) {
-                return Optional.empty();
-            }
+            if (envelope == null || !isAllowedType(envelope.typeName())) return Optional.empty();
             Class<?> targetType = Class.forName(envelope.typeName());
             V value = (V) JsonSupport.mapper().readValue(envelope.payloadJson(), targetType);
             return Optional.ofNullable(value);
@@ -104,23 +97,14 @@ final class TtlCache<K, V> {
         }
     }
 
-    private static boolean isAllowedType(String typeName) {
-        if (typeName == null || typeName.isBlank()) return false;
-        return ALLOWED_TYPE_PREFIXES.stream().anyMatch(typeName::startsWith);
-    }
-
     private Optional<V> getLocal(K key) {
         Entry<V> entry = this.snapshot.get().get(key);
-        if (entry == null) {
-            return Optional.empty();
-        }
+        if (entry == null) return Optional.empty();
         Instant now = Instant.now();
         if (now.isAfter(entry.expiresAt())) {
             this.snapshot.updateAndGet(current -> {
                 Entry<V> latest = current.get(key);
-                if (latest == null || !now.isAfter(latest.expiresAt())) {
-                    return current;
-                }
+                if (latest == null || !now.isAfter(latest.expiresAt())) return current;
                 Map<K, Entry<V>> next = new LinkedHashMap<>(current);
                 next.remove(key);
                 return Collections.unmodifiableMap(next);
@@ -136,9 +120,8 @@ final class TtlCache<K, V> {
         this.snapshot.updateAndGet(current -> {
             LinkedHashMap<K, Entry<V>> next = new LinkedHashMap<>(current.size() + 1);
             for (Map.Entry<K, Entry<V>> e : current.entrySet()) {
-                if (!now.isAfter(e.getValue().expiresAt()) && !e.getKey().equals(key)) {
-                    next.put(e.getKey(), e.getValue());
-                }
+                if (!now.isAfter(e.getValue().expiresAt())
+                        && !e.getKey().equals(key)) next.put(e.getKey(), e.getValue());
             }
             while (next.size() >= this.maxEntries) {
                 var it = next.entrySet().iterator();

@@ -49,19 +49,13 @@ public abstract class AbstractResourceConnector<Q, R>
         validateInput(metadata().id(), query);
         CallerContext effectiveCaller = caller != null ? caller : CallerContext.ANONYMOUS;
         return this.runner.run(
-                metadata(),
-                query,
-                effectiveCaller,
-                this::cacheKey,
-                () -> doFetch(query, effectiveCaller)
+                metadata(), query, effectiveCaller,
+                this::cacheKey, () -> doFetch(query, effectiveCaller)
         );
     }
 
     protected void afterResourceRead(
-            String uri,
-            CallerContext caller,
-            McpEnvelope<R> envelope,
-            long durationMs
+            String uri, CallerContext caller, McpEnvelope<R> envelope, long durationMs
     ) {
     }
 

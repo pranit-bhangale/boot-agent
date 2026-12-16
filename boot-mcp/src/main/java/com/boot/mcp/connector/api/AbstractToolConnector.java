@@ -43,20 +43,13 @@ public abstract class AbstractToolConnector<REQ, RES>
         validateInput(metadata().id(), request);
         CallerContext effectiveCaller = caller != null ? caller : CallerContext.ANONYMOUS;
         return this.runner.run(
-                metadata(),
-                request,
-                effectiveCaller,
-                this::cacheKey,
-                () -> doExecute(request, effectiveCaller)
+                metadata(), request, effectiveCaller,
+                this::cacheKey, () -> doExecute(request, effectiveCaller)
         );
     }
 
     protected void afterToolExecution(
-            String toolName,
-            String connectorId,
-            CallerContext caller,
-            McpEnvelope<RES> envelope,
-            long durationMs
+            String toolName, String connectorId, CallerContext caller, McpEnvelope<RES> envelope, long durationMs
     ) {
     }
 

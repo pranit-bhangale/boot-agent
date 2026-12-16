@@ -4,14 +4,7 @@ import com.boot.agent.chat.api.AgentChatService;
 import com.boot.agent.chat.api.ChatTurnCompletedEvent;
 import com.boot.agent.guardrail.api.GuardrailService;
 import com.boot.agent.guardrail.api.GuardrailViolationException;
-import com.boot.agent.hitl.api.ApprovalDecision;
-import com.boot.agent.hitl.api.HitlApprovalRequestedEvent;
-import com.boot.agent.hitl.api.HitlApprovalResolvedEvent;
-import com.boot.agent.hitl.api.HitlConversationContext;
-import com.boot.agent.hitl.api.HumanApprovalAbortException;
-import com.boot.agent.hitl.api.PublicApprovalPrompt;
-import com.boot.agent.hitl.api.ToolCallApprovalRequest;
-import com.boot.agent.hitl.api.WebApprovalService;
+import com.boot.agent.hitl.api.*;
 import com.boot.agent.shared.api.AgentJsonSupport;
 import com.boot.agent.shared.api.AgentTurnResult;
 import com.boot.agent.shared.api.AgentTurnResult.ToolExecutionSummary;
@@ -291,9 +284,7 @@ class DefaultAgentChatService implements AgentChatService {
 
     @Override
     public WebApprovalService.DecisionStatus submitApprovalDecisionWithStatus(
-            String conversationId,
-            String toolCallId,
-            ApprovalDecision decision
+            String conversationId, String toolCallId, ApprovalDecision decision
     ) {
         String convId = this.sessionManager.validateActive(conversationId);
         WebApprovalService service = this.webApprovalServiceProvider.getIfAvailable();

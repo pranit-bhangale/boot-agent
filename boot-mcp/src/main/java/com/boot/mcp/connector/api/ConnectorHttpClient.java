@@ -14,13 +14,8 @@ import java.util.Map;
 public interface ConnectorHttpClient {
 
     <REQ, RES> RES exchange(
-            HttpMethod method,
-            String url,
-            REQ body,
-            Class<RES> responseType,
-            Map<String, String> headers,
-            String connectorId,
-            Duration timeout
+            HttpMethod method, String url, REQ body, Class<RES> responseType,
+            Map<String, String> headers, String connectorId, Duration timeout
     );
 
     default <RES> RES get(String url, Class<RES> responseType, String connectorId, Duration timeout) {
@@ -28,11 +23,9 @@ public interface ConnectorHttpClient {
     }
 
     default <RES> RES get(
-            String url,
-            Class<RES> responseType,
+            String url, Class<RES> responseType,
             Map<String, String> headers,
-            String connectorId,
-            Duration timeout
+            String connectorId, Duration timeout
     ) {
         return exchange(HttpMethod.GET, url, null, responseType, headers, connectorId, timeout);
     }
@@ -50,12 +43,9 @@ public interface ConnectorHttpClient {
     }
 
     default <REQ, RES> RES post(
-            String url,
-            REQ body,
-            Class<RES> responseType,
+            String url, REQ body, Class<RES> responseType,
             Map<String, String> headers,
-            String connectorId,
-            Duration timeout
+            String connectorId, Duration timeout
     ) {
         return exchange(HttpMethod.POST, url, body, responseType, headers, connectorId, timeout);
     }
@@ -69,12 +59,9 @@ public interface ConnectorHttpClient {
     }
 
     default <REQ, RES> RES put(
-            String url,
-            REQ body,
-            Class<RES> responseType,
+            String url, REQ body, Class<RES> responseType,
             Map<String, String> headers,
-            String connectorId,
-            Duration timeout
+            String connectorId, Duration timeout
     ) {
         return exchange(HttpMethod.PUT, url, body, responseType, headers, connectorId, timeout);
     }
@@ -88,12 +75,9 @@ public interface ConnectorHttpClient {
     }
 
     default <REQ, RES> RES patch(
-            String url,
-            REQ body,
-            Class<RES> responseType,
+            String url, REQ body, Class<RES> responseType,
             Map<String, String> headers,
-            String connectorId,
-            Duration timeout
+            String connectorId, Duration timeout
     ) {
         return exchange(HttpMethod.PATCH, url, body, responseType, headers, connectorId, timeout);
     }
@@ -107,11 +91,9 @@ public interface ConnectorHttpClient {
     }
 
     default <RES> RES delete(
-            String url,
-            Class<RES> responseType,
+            String url, Class<RES> responseType,
             Map<String, String> headers,
-            String connectorId,
-            Duration timeout
+            String connectorId, Duration timeout
     ) {
         return exchange(HttpMethod.DELETE, url, null, responseType, headers, connectorId, timeout);
     }

@@ -105,9 +105,7 @@ class RegexPatternGuardrailValidator implements GuardrailValidator {
 
         @Override
         public char charAt(int index) {
-            if ((++reads & 0x3FF) == 0 && System.nanoTime() > deadlineNanos) {
-                throw new RegexTimeoutException();
-            }
+            if ((++reads & 0x3FF) == 0 && System.nanoTime() > deadlineNanos) throw new RegexTimeoutException();
             return delegate.charAt(index);
         }
 
